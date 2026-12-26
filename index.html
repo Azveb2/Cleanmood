@@ -483,6 +483,20 @@
             </div>
           </div>
 
+          <div class="space-y-1.5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div>
+                <label for="fBoltUrl" class="block text-xs font-bold text-slate-300 mb-1">Bolt linki <span class="font-normal text-slate-400">(istəyə bağlı)</span></label>
+                <input id="fBoltUrl" type="text" inputmode="url" autocomplete="off" placeholder="Boş qalsa xəritə linki" class="w-full px-3 py-2 text-xs rounded-xl cyber-input" />
+              </div>
+              <div>
+                <label for="fYangoUrl" class="block text-xs font-bold text-slate-300 mb-1">Yango linki <span class="font-normal text-slate-400">(istəyə bağlı)</span></label>
+                <input id="fYangoUrl" type="text" inputmode="url" autocomplete="off" placeholder="Boş qalsa xəritə linki" class="w-full px-3 py-2 text-xs rounded-xl cyber-input" />
+              </div>
+            </div>
+            <p class="text-[11px] text-slate-400 leading-snug">Boş buraxsanız, Xəritə bölməsindəki link Bolt və Yango üçün avtomatik istifadə olunur.</p>
+          </div>
+
           <div>
             <label for="fNote" class="block text-xs font-bold text-slate-300 mb-1">Qeyd</label>
             <textarea id="fNote" rows="2" placeholder="Əlavə məlumat..." class="w-full px-3.5 py-2.5 text-sm rounded-xl cyber-input resize-none"></textarea>
@@ -651,7 +665,7 @@
             <i data-lucide="external-link" class="w-4 h-4 text-slate-400 shrink-0"></i>
           </button>
         </div>
-        <p class="text-[11px] text-slate-400 leading-relaxed">Bolt və Yango seçiləndə koordinat avtomatik kopyalanır və tətbiq açılır — təyinat yerinə yapışdırın. Koordinatlar hər iki paneldə eyni göstərilir.</p>
+        <p class="text-[11px] text-slate-400 leading-relaxed">Bolt və Yango seçiləndə: sifarişə xüsusi link əlavə edilibsə o açılır; əks halda xəritə linki/koordinat istifadə olunur və koordinat avtomatik kopyalanır.</p>
       </div>
     </div>
   </div>
@@ -1201,6 +1215,10 @@
         if (state.mode === 'partner') return;
         const form = document.getElementById('orderForm');
         form.reset(); form.classList.remove('hidden');
+        ['fBoltUrl', 'fYangoUrl'].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) { el.value = ''; el.dataset.auto = '1'; }
+        });
         state.draftMedia = [];
         setMapStatus('WhatsApp-da konumu açıb “Paylaş → Linki kopyala” edin, sonra bu düyməni basın və ya sahəyə yapışdırın', 'muted');
 
@@ -1216,6 +1234,13 @@
           document.getElementById('fPayment').value = o.payment || '';
           document.getElementById('fAddressText').value = o.addressText || '';
           document.getElementById('fMapUrl').value = o.mapUrl || '';
+          {
+            const _mUrl = String(o.mapUrl || '').trim();
+            const _boltEl = document.getElementById('fBoltUrl');
+            const _yangoEl = document.getElementById('fYangoUrl');
+            if (_boltEl) { const _bv = String(o.boltUrl || '').trim(); _boltEl.value = _bv || _mUrl; _boltEl.dataset.auto = (_bv && _bv !== _mUrl) ? '0' : '1'; }
+            if (_yangoEl) { const _yv = String(o.yangoUrl || '').trim(); _yangoEl.value = _yv || _mUrl; _yangoEl.dataset.auto = (_yv && _yv !== _mUrl) ? '0' : '1'; }
+          }
           if (o.mapUrl) {
             const pm = parseMapInput(o.mapUrl);
             setMapStatus(pm ? '✓ Xəritə linki əlavə edilmişdir' : 'WhatsApp-da konumu açıb “Paylaş → Linki kopyala” edin, sonra bu düyməni basın və ya sahəyə yapışdırın', pm ? 'ok' : 'muted');
@@ -1804,6 +1829,17 @@
         return true;
       }
 
+      function syncAutoMapLinks() {
+        const mapEl = document.getElementById('fMapUrl');
+        const mapVal = mapEl ? mapEl.value.trim() : '';
+        ['fBoltUrl', 'fYangoUrl'].forEach((id) => {
+          const inp = document.getElementById(id);
+          if (!inp || inp.dataset.auto !== '1') return;
+          inp.value = mapVal;
+        });
+      }
+
+
       async function pasteMapFromClipboard() {
         const input = document.getElementById('fMapUrl');
         try {
@@ -1847,10 +1883,6 @@
         const o = state.orders.find(x => x.id === state.mapOrderId);
         if (!o) { closeMapModal(); return; }
         let point = buildMapPoint(o);
-        if (provider !== 'google' && !point.coords) {
-          await resolveOrderCoords(o);
-          point = buildMapPoint(o);
-        }
         if (provider === 'google') {
           const url = buildGoogleMapsUrl(o);
           closeMapModal();
@@ -1860,6 +1892,23 @@
         }
         const isBolt = provider === 'bolt';
         const name = isBolt ? 'Bolt' : 'Yango';
+        const mapUrlVal = String(o.mapUrl || '').trim();
+        const customUrl = String((isBolt ? o.boltUrl : o.yangoUrl) || '').trim();
+        if (customUrl && customUrl !== mapUrlVal) {
+          closeMapModal();
+          if (/^https?:\/\//i.test(customUrl)) {
+            const w = window.open(customUrl, '_blank', 'noopener');
+            if (!w) window.location.href = customUrl;
+          } else {
+            window.location.href = customUrl;
+          }
+          showToast(`${name} — xüsusi link açıldı`, 'green');
+          return;
+        }
+        if (!point.coords) {
+          await resolveOrderCoords(o);
+          point = buildMapPoint(o);
+        }
         const webUrl = isBolt ? 'https://bolt.eu/az-az/' : 'https://yango.com/az_az/';
         const hasCoords = Boolean(point.coords);
         const copyValue = hasCoords ? point.text : point.raw;
@@ -1989,9 +2038,14 @@
 
         const fMapUrlEl = document.getElementById('fMapUrl');
         if (fMapUrlEl) {
-          fMapUrlEl.addEventListener('paste', () => { setTimeout(() => applyMapInput(fMapUrlEl.value, true), 0); });
-          fMapUrlEl.addEventListener('change', () => { if (fMapUrlEl.value.trim()) applyMapInput(fMapUrlEl.value, true); });
+          fMapUrlEl.addEventListener('paste', () => { setTimeout(() => { applyMapInput(fMapUrlEl.value, true); syncAutoMapLinks(); }, 0); });
+          fMapUrlEl.addEventListener('change', () => { if (fMapUrlEl.value.trim()) applyMapInput(fMapUrlEl.value, true); syncAutoMapLinks(); });
+          fMapUrlEl.addEventListener('input', syncAutoMapLinks);
         }
+        ['fBoltUrl', 'fYangoUrl'].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.addEventListener('input', () => { el.dataset.auto = '0'; });
+        });
         const waMapBtn = document.getElementById('whatsappMapBtn');
         if (waMapBtn) waMapBtn.addEventListener('click', pasteMapFromClipboard);
 
@@ -2019,6 +2073,7 @@
           if (state.mode === 'partner') return;
           const mapInputEl = document.getElementById('fMapUrl');
           if (mapInputEl && mapInputEl.value.trim()) applyMapInput(mapInputEl.value, true);
+          syncAutoMapLinks();
           const editId = document.getElementById('editOrderId').value;
           const existing = editId ? state.orders.find(x => x.id === editId) : null;
 
@@ -2031,6 +2086,8 @@
             payment: document.getElementById('fPayment').value.trim(),
             addressText: document.getElementById('fAddressText').value.trim(),
             mapUrl: document.getElementById('fMapUrl').value.trim(),
+            boltUrl: document.getElementById('fBoltUrl').value.trim() || document.getElementById('fMapUrl').value.trim(),
+            yangoUrl: document.getElementById('fYangoUrl').value.trim() || document.getElementById('fMapUrl').value.trim(),
             note: document.getElementById('fNote').value.trim(),
             media: [...state.draftMedia],
             sampleVoice: existing ? Boolean(existing.sampleVoice) : false,
