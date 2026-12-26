@@ -733,7 +733,8 @@
         lastKnownIds: new Set(),
         mediaMap: new Map(),
         mapOrderId: null,
-        waOrderId: null
+        waOrderId: null,
+        mapResolvePending: {}
       };
 
       const mediaCache = new Map();
@@ -1417,7 +1418,7 @@
               <div class="bg-black/30 rounded-xl border border-white/10 px-3.5 py-2.5 space-y-1.5">
                 <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Ünvan</p>
                 <p class="text-sm font-semibold text-white wrap-anywhere">${esc(o.addressText)}</p>
-                ${(() => { const _mc = extractMapCoords(o.mapUrl); return _mc ? `<p class="text-[11px] font-bold text-emerald-300/95 wrap-anywhere">📍 ${esc(_mc.lat)}, ${esc(_mc.lng)}</p>` : ''; })()}
+                ${(() => { const _mc = getOrderCoords(o); return _mc ? `<p class="text-[11px] font-bold text-emerald-300/95 wrap-anywhere">📍 ${esc(_mc.lat)}, ${esc(_mc.lng)}</p>` : ''; })()}
                 ${(o.mapUrl || o.addressText) ? `
                   <button type="button" data-open-map="${o.id}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-300 text-xs font-bold transition">
                     <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>
@@ -1546,7 +1547,7 @@
           `Xidmət: ${o.service || '—'}`,
           `Ünvan: ${o.addressText || '—'}`
         ];
-        const coords = extractMapCoords(o.mapUrl);
+        const coords = getOrderCoords(o);
         if (coords) {
           lines.push(`Konum: https://maps.google.com/?q=${coords.lat},${coords.lng}`);
           lines.push(`Koordinat: ${coords.lat}, ${coords.lng}`);
@@ -1638,13 +1639,90 @@
         return null;
       }
 
+      const MAP_COORDS_CACHE_KEY = 'cleanmood_map_coords_v1';
+      const mapCoordsCache = (() => {
+        try { const d = JSON.parse(localStorage.getItem(MAP_COORDS_CACHE_KEY) || '{}'); return d && typeof d === 'object' ? d : {}; } catch (e) { return {}; }
+      })();
+
+      function saveMapCoordsCache() {
+        try { localStorage.setItem(MAP_COORDS_CACHE_KEY, JSON.stringify(mapCoordsCache)); } catch (e) { /* ignore */ }
+      }
+
+      function getOrderCoords(o) {
+        if (!o) return null;
+        const direct = extractMapCoords(o.mapUrl);
+        if (direct) return direct;
+        if (o.mapCoords) { const c = extractMapCoords(String(o.mapCoords)); if (c) return c; }
+        const raw = String(o.mapUrl || '').trim();
+        if (raw && mapCoordsCache[raw]) { const c = extractMapCoords(String(mapCoordsCache[raw])); if (c) return c; }
+        return null;
+      }
+
+      function resolveOrderCoords(o) {
+        if (!o) return Promise.resolve(null);
+        const known = getOrderCoords(o);
+        if (known) return Promise.resolve(known);
+        const raw = String(o.mapUrl || '').trim();
+        if (!/^https?:\/\//i.test(raw)) return Promise.resolve(null);
+        if (!state.mapResolvePending) state.mapResolvePending = {};
+        if (state.mapResolvePending[raw]) return state.mapResolvePending[raw];
+        const p = fetch('/api/resolve-map?url=' + encodeURIComponent(raw), { headers: { 'Accept': 'application/json' } })
+          .then(r => r.ok ? r.json() : null)
+          .then(data => {
+            const c = data && data.ok && data.coords ? extractMapCoords(`${data.coords.lat},${data.coords.lng}`) : null;
+            if (!c) return null;
+            o.mapCoords = `${c.lat}, ${c.lng}`;
+            mapCoordsCache[raw] = o.mapCoords;
+            saveMapCoordsCache();
+            saveOrdersLocal();
+            if (state.cloudUrl) pushCloud();
+            renderCalendar();
+            renderNotifBadge();
+            if (!document.getElementById('dayModal').classList.contains('hidden')) renderDayOrders();
+            refreshMapModalCoords(o.id);
+            return c;
+          })
+          .catch(() => null)
+          .finally(() => { try { delete state.mapResolvePending[raw]; } catch (e) { /* ignore */ } });
+        state.mapResolvePending[raw] = p;
+        return p;
+      }
+
+      function setMapModalCoords(coords, resolving) {
+        const cRow = document.getElementById('mapModalCoordsRow');
+        const cTxt = document.getElementById('mapModalCoords');
+        if (!cRow || !cTxt) return;
+        const copyBtn = document.getElementById('copyMapCoordsBtn');
+        if (coords) {
+          cTxt.textContent = `${coords.lat}, ${coords.lng}`;
+          if (copyBtn) copyBtn.classList.remove('hidden');
+          cRow.classList.remove('hidden'); cRow.classList.add('flex');
+        } else if (resolving) {
+          cTxt.textContent = 'Konum axtarılır...';
+          if (copyBtn) copyBtn.classList.add('hidden');
+          cRow.classList.remove('hidden'); cRow.classList.add('flex');
+        } else {
+          cTxt.textContent = '';
+          cRow.classList.add('hidden'); cRow.classList.remove('flex');
+        }
+      }
+
+      function refreshMapModalCoords(orderId) {
+        if (state.mapOrderId !== orderId) return;
+        const m = document.getElementById('mapModal');
+        if (!m || m.classList.contains('hidden')) return;
+        const o = state.orders.find(x => x.id === orderId);
+        if (!o) return;
+        const pt = buildMapPoint(o);
+        setMapModalCoords(pt.coords, false);
+      }
+
       function buildMapPoint(o) {
         const raw = String((o && o.mapUrl) || '').trim();
         const address = String((o && o.addressText) || '').trim();
-        const coords = extractMapCoords(raw);
+        const coords = getOrderCoords(o);
         let text = '';
         if (coords) text = `${coords.lat}, ${coords.lng}`;
-        else if (address) text = address;
         else if (raw && /^https?:\/\//i.test(raw)) text = raw;
         return { coords, address, raw, text };
       }
@@ -1749,18 +1827,11 @@
         if (!o) return;
         state.mapOrderId = orderId;
         const pt = buildMapPoint(o);
-        document.getElementById('mapModalAddress').textContent = pt.address || (pt.coords ? 'Xəritə koordinatı' : pt.raw || '—');
-        const cRow = document.getElementById('mapModalCoordsRow');
-        const cTxt = document.getElementById('mapModalCoords');
-        if (cRow && cTxt) {
-          if (pt.coords) {
-            cTxt.textContent = `${pt.coords.lat}, ${pt.coords.lng}`;
-            cRow.classList.remove('hidden'); cRow.classList.add('flex');
-          } else {
-            cTxt.textContent = '';
-            cRow.classList.add('hidden'); cRow.classList.remove('flex');
-          }
-        }
+        const addrEl = document.getElementById('mapModalAddress');
+        if (addrEl) addrEl.textContent = pt.address || (pt.coords ? 'Xəritə koordinatı' : (pt.raw ? 'Xəritə linki' : '—'));
+        const canResolve = !pt.coords && /^https?:\/\//i.test(pt.raw);
+        setMapModalCoords(pt.coords, canResolve);
+        if (canResolve) resolveOrderCoords(o).then(() => refreshMapModalCoords(orderId));
         const m = document.getElementById('mapModal');
         m.classList.remove('hidden');
         m.classList.add('flex');
@@ -1772,10 +1843,14 @@
         if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
       }
 
-      function openMapOption(provider) {
+      async function openMapOption(provider) {
         const o = state.orders.find(x => x.id === state.mapOrderId);
         if (!o) { closeMapModal(); return; }
-        const point = buildMapPoint(o);
+        let point = buildMapPoint(o);
+        if (provider !== 'google' && !point.coords) {
+          await resolveOrderCoords(o);
+          point = buildMapPoint(o);
+        }
         if (provider === 'google') {
           const url = buildGoogleMapsUrl(o);
           closeMapModal();
@@ -1786,21 +1861,23 @@
         const isBolt = provider === 'bolt';
         const name = isBolt ? 'Bolt' : 'Yango';
         const webUrl = isBolt ? 'https://bolt.eu/az-az/' : 'https://yango.com/az_az/';
-        const copyLabel = point.coords ? `koordinat kopyalandı: ${point.text}` : (point.text ? 'ünvan kopyalandı' : '');
-        if (point.text) copyText(point.text, copyLabel ? `${name} — ${copyLabel}` : name);
+        const hasCoords = Boolean(point.coords);
+        const copyValue = hasCoords ? point.text : point.raw;
+        const copyLabel = hasCoords ? `koordinat kopyalandı: ${point.text}` : 'xəritə linki kopyalandı';
+        if (copyValue) copyText(copyValue, `${name} — ${copyLabel}`);
         const ua = navigator.userAgent || '';
         const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
         closeMapModal();
         if (!isMobile) {
           const w = window.open(webUrl, '_blank', 'noopener');
           if (!w) window.location.href = webUrl;
-          showToast(`${name} saytı açıldı${copyLabel ? ' — ' + copyLabel : ''}`, 'green');
+          showToast(`${name} saytı açıldı${copyValue ? ' — ' + copyLabel : ''}`, 'green');
           return;
         }
         const deep = buildTaxiDeepLink(provider, point);
         if (!deep) {
           window.location.href = webUrl;
-          showToast(`${name} açılır — ünvanı tətbiqdə daxil edin`, 'green');
+          showToast(`${name} açılır${copyValue ? ' — ' + copyLabel : ''}`, 'green');
           return;
         }
         let done = false;
@@ -1809,7 +1886,7 @@
             done = true;
             clearTimeout(timer);
             document.removeEventListener('visibilitychange', onVis);
-            showToast(`${name} açıldı${copyLabel ? ' — ' + copyLabel : ''}`, 'green');
+            showToast(`${name} açıldı${copyValue ? ' — ' + copyLabel : ''}`, 'green');
           }
         };
         const timer = setTimeout(() => {
@@ -2107,7 +2184,8 @@
           const o = state.orders.find(x => x.id === state.mapOrderId);
           if (!o) return;
           const pt = buildMapPoint(o);
-          if (pt.text) copyText(pt.text, pt.coords ? `Koordinat kopyalandı: ${pt.text}` : 'Ünvan kopyalandı');
+          if (pt.coords) copyText(pt.text, `Koordinat kopyalandı: ${pt.text}`);
+          else if (pt.raw) copyText(pt.raw, 'Xəritə linki kopyalandı');
           else showToast('Kopyalanacaq koordinat yoxdur', 'red');
         });
         document.getElementById('mapModal').addEventListener('click', (e) => {
