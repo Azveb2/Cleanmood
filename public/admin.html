@@ -1,0 +1,1457 @@
+﻿<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cleanmood ? Admin Panel</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      margin: 0;
+      padding: 0;
+      color: #f1f5f9;
+      background-color: #06090f;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Hərəkət edən qırmızı və yaşıl şəfəq dalğaları */
+    .aurora-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      pointer-events: none;
+      background:
+        radial-gradient(ellipse 90% 60% at 50% -10%, rgba(16, 185, 129, 0.14), transparent 60%),
+        #06090f;
+    }
+    .aurora-wave {
+      position: absolute;
+      border-radius: 9999px;
+      filter: blur(85px);
+      opacity: 0.55;
+      will-change: transform;
+    }
+    .wave-red-1 {
+      width: 58vw;
+      height: 22vw;
+      min-width: 340px;
+      min-height: 160px;
+      top: 18%;
+      left: -12%;
+      background: linear-gradient(90deg, rgba(225, 29, 72, 0.05), rgba(244, 63, 94, 0.72), rgba(251, 113, 133, 0.25));
+      transform: rotate(-14deg);
+      animation: driftRed 14s ease-in-out infinite alternate;
+    }
+    .wave-green-1 {
+      width: 62vw;
+      height: 24vw;
+      min-width: 360px;
+      min-height: 170px;
+      top: 38%;
+      right: -14%;
+      background: linear-gradient(90deg, rgba(16, 185, 129, 0.18), rgba(52, 211, 153, 0.65), rgba(6, 182, 212, 0.28));
+      transform: rotate(-10deg);
+      animation: driftGreen 16s ease-in-out infinite alternate;
+    }
+    .wave-red-2 {
+      width: 46vw;
+      height: 18vw;
+      min-width: 260px;
+      min-height: 120px;
+      bottom: 6%;
+      left: 14%;
+      background: radial-gradient(circle, rgba(244, 63, 94, 0.42), transparent 70%);
+      animation: driftRed 18s ease-in-out infinite alternate-reverse;
+    }
+    @keyframes driftRed {
+      0% { transform: rotate(-14deg) translate3d(0, 0, 0) scale(1); }
+      100% { transform: rotate(-8deg) translate3d(6vw, 3vh, 0) scale(1.08); }
+    }
+    @keyframes driftGreen {
+      0% { transform: rotate(-10deg) translate3d(0, 0, 0) scale(1); }
+      100% { transform: rotate(-16deg) translate3d(-5vw, -3vh, 0) scale(1.1); }
+    }
+
+    .app-layer {
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Parlaq Cleanmood loqo yazısı */
+    .logo-glow {
+      color: #6ee7b7;
+      text-shadow: 0 0 18px rgba(52, 211, 153, 0.55), 0 0 36px rgba(16, 185, 129, 0.25);
+    }
+
+    .glass-bar {
+      background: rgba(8, 12, 20, 0.62);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    /* Təqvim çərçivəsi */
+    .cal-shell {
+      background: rgba(12, 18, 28, 0.56);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      box-shadow:
+        0 30px 80px -20px rgba(0, 0, 0, 0.8),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    /* Holografik təqvim xanaları */
+    .cal-tile {
+      min-height: 88px;
+      border-radius: 16px;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      transition: transform 0.16s ease, box-shadow 0.22s ease, background 0.22s ease, border-color 0.22s ease;
+    }
+    @media (max-width: 640px) {
+      .cal-tile {
+        min-height: 62px;
+        border-radius: 12px;
+      }
+    }
+    .cal-tile:hover {
+      transform: translateY(-2px) scale(1.02);
+      z-index: 2;
+    }
+    .cal-tile.tile-empty {
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+    }
+    .cal-tile.tile-empty:hover {
+      background: rgba(255, 255, 255, 0.095);
+      border-color: rgba(255, 255, 255, 0.22);
+    }
+    .cal-tile.tile-red {
+      background: linear-gradient(145deg, rgba(244, 63, 94, 0.42) 0%, rgba(159, 18, 57, 0.48) 100%);
+      border: 1.5px solid rgba(251, 113, 133, 0.88);
+      box-shadow:
+        0 0 26px -4px rgba(244, 63, 94, 0.58),
+        inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    }
+    .cal-tile.tile-red:hover {
+      background: linear-gradient(145deg, rgba(244, 63, 94, 0.54) 0%, rgba(190, 18, 60, 0.58) 100%);
+      box-shadow: 0 0 34px -2px rgba(244, 63, 94, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+    }
+    .cal-tile.tile-green {
+      background: linear-gradient(145deg, rgba(16, 185, 129, 0.36) 0%, rgba(5, 150, 105, 0.42) 100%);
+      border: 1.5px solid rgba(52, 211, 153, 0.82);
+      box-shadow:
+        0 0 26px -4px rgba(16, 185, 129, 0.50),
+        inset 0 1px 0 rgba(255, 255, 255, 0.24);
+    }
+    .cal-tile.tile-green:hover {
+      background: linear-gradient(145deg, rgba(16, 185, 129, 0.48) 0%, rgba(5, 150, 105, 0.54) 100%);
+      box-shadow: 0 0 34px -2px rgba(16, 185, 129, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    }
+    .cal-tile.tile-today {
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.82), 0 0 24px rgba(52, 211, 153, 0.28);
+    }
+
+    .pulse-ring {
+      animation: neonPulse 2s infinite;
+    }
+    @keyframes neonPulse {
+      0% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.72); }
+      70% { box-shadow: 0 0 0 7px rgba(244, 63, 94, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0); }
+    }
+
+    .modal-fade {
+      background: rgba(3, 6, 12, 0.72);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    .modal-card {
+      background: rgba(13, 19, 30, 0.96);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 34px 90px -18px rgba(0, 0, 0, 0.9), 0 0 40px -12px rgba(16, 185, 129, 0.16);
+      animation: popIn 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes popIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .cyber-input {
+      background: rgba(255, 255, 255, 0.055);
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      color: #f8fafc;
+    }
+    .cyber-input::placeholder { color: rgba(148, 163, 184, 0.65); }
+    .cyber-input:focus {
+      outline: none;
+      border-color: rgba(52, 211, 153, 0.75);
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);
+    }
+
+    .soft-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
+    .soft-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.3); border-radius: 999px; }
+
+    /* Responsive d?z?li?l?r */
+    .min-w-0 { min-width: 0; }
+    .wrap-anywhere { overflow-wrap: anywhere; word-break: break-word; }
+    @media (max-width: 480px) {
+      .cal-tile { min-height: 56px; border-radius: 10px; }
+      .cal-shell { border-radius: 22px; }
+      .logo-glow { font-size: 1.1rem; }
+      .modal-card { border-radius: 20px; }
+    }
+    @media (max-width: 380px) {
+      .cal-tile { min-height: 50px; padding: 4px !important; }
+      .day-num { width: 22px !important; height: 22px !important; font-size: 11px !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Canlı şəfəq fonu -->
+  <div class="aurora-bg" aria-hidden="true">
+    <div class="aurora-wave wave-red-1"></div>
+    <div class="aurora-wave wave-green-1"></div>
+    <div class="aurora-wave wave-red-2"></div>
+  </div>
+
+  <div class="app-layer min-h-screen flex flex-col">
+    <!-- Başlıq -->
+    <header class="sticky top-0 z-30 glass-bar">
+      <div class="max-w-5xl mx-auto px-3 sm:px-6 min-h-16 py-2 flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap">
+        <div class="flex items-center gap-2.5 shrink-0 min-w-0">
+          <div class="w-9 h-9 rounded-2xl bg-gradient-to-br from-emerald-400 via-teal-500 to-cyan-600 text-slate-950 flex items-center justify-center shadow-[0_0_20px_rgba(52,211,153,0.45)]">
+            <i data-lucide="sparkles" class="w-4 h-4"></i>
+          </div>
+          <span class="text-lg sm:text-2xl font-extrabold tracking-tight logo-glow">Cleanmood</span>
+          <span class="hidden sm:inline-flex px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-400/35 text-amber-200 text-[11px] font-bold">Admin</span>
+        </div>
+        <a href="index.html" class="px-2.5 sm:px-3 py-1 rounded-full bg-white/[0.08] border border-white/15 text-slate-200 text-[11px] sm:text-xs font-bold hover:bg-white/[0.14] transition whitespace-nowrap">???i bax???</a>
+
+        <!-- Bildiriş və Paylaşım -->
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <button id="notifBtn" type="button" class="relative w-9 h-9 rounded-xl bg-white/[0.06] border border-white/10 hover:border-emerald-400/50 text-slate-100 flex items-center justify-center transition" title="Bildirişlər">
+            <i data-lucide="bell" class="w-4 h-4"></i>
+            <span id="notifBadge" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center pulse-ring">0</span>
+          </button>
+
+          <button id="syncOpenBtn" type="button" class="relative w-9 h-9 rounded-xl bg-white/[0.06] border border-white/10 hover:border-emerald-400/50 text-slate-100 flex items-center justify-center transition" title="Ortaq paylaşım">
+            <i data-lucide="share-2" class="w-4 h-4"></i>
+            <span id="syncDot" class="absolute bottom-1 right-1 w-2 h-2 rounded-full bg-slate-500 ring-2 ring-[#0c121c]"></span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Birbaşa Təqvim -->
+    <main class="flex-1 w-full max-w-5xl mx-auto px-3 sm:px-6 py-4 sm:py-8 flex flex-col justify-center">
+      <section class="cal-shell rounded-[30px] overflow-hidden">
+        <!-- Ay naviqasiyası -->
+        <div class="px-3 sm:px-7 py-4 sm:py-5 border-b border-white/10 flex items-center justify-between gap-2 sm:gap-3">
+          <button id="prevMonthBtn" type="button" class="w-10 h-10 rounded-2xl bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-white flex items-center justify-center transition" aria-label="Əvvəlki ay">
+            <i data-lucide="chevron-left" class="w-5 h-5"></i>
+          </button>
+
+          <div class="flex items-center gap-2 sm:gap-3 min-w-0 justify-center">
+            <h1 id="monthTitle" class="text-base sm:text-2xl font-extrabold tracking-tight text-white capitalize truncate max-w-[140px] sm:max-w-none">Dekabr 2026</h1>
+            <button id="todayBtn" type="button" class="shrink-0 px-2.5 sm:px-3 py-1 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-300 text-[11px] font-bold transition">
+              Bu gün
+            </button>
+          </div>
+
+          <button id="nextMonthBtn" type="button" class="w-10 h-10 rounded-2xl bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-white flex items-center justify-center transition" aria-label="Növbəti ay">
+            <i data-lucide="chevron-right" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <!-- Həftənin günləri -->
+        <div class="grid grid-cols-7 gap-1 sm:gap-2.5 px-2 sm:px-6 pt-4 sm:pt-5 pb-2.5 text-center text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-400">
+          <div>B.e</div>
+          <div>Ç.a</div>
+          <div>Ç.</div>
+          <div>C.a</div>
+          <div>C.</div>
+          <div class="text-emerald-300/80">Ş.</div>
+          <div class="text-rose-400/90">B.</div>
+        </div>
+
+        <!-- Günlər -->
+        <div id="calendarGrid" class="grid grid-cols-7 gap-1 sm:gap-2.5 px-2 sm:px-6 pb-5"></div>
+
+        <!-- Rəng açarı -->
+        <div class="px-4 sm:px-5 py-3.5 bg-black/25 border-t border-white/8 flex flex-wrap items-center justify-center gap-3 sm:gap-8 text-xs font-semibold text-slate-300">
+          <span class="inline-flex items-center gap-2">
+            <span class="w-3 h-3 rounded-full bg-rose-500 shadow-[0_0_12px_rgba(244,63,94,0.85)]"></span>
+            <span>Yeni sifariş</span>
+          </span>
+          <span class="inline-flex items-center gap-2">
+            <span class="w-3 h-3 rounded-full bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.85)]"></span>
+            <span>Sifariş görülüb</span>
+          </span>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Tarix pəncərəsi -->
+  <div id="dayModal" class="fixed inset-0 z-40 hidden items-center justify-center p-2.5 sm:p-4 modal-fade">
+    <div class="modal-card rounded-3xl w-full max-w-xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="px-4 sm:px-5 py-4 bg-white/[0.03] border-b border-white/10 flex items-start sm:items-center justify-between gap-2 shrink-0 flex-wrap">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 flex items-center justify-center shrink-0">
+            <i data-lucide="calendar" class="w-4 h-4"></i>
+          </div>
+          <h2 id="dayModalTitle" class="text-base sm:text-lg font-extrabold text-white truncate">Tarix</h2>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0 ml-auto sm:ml-0">
+          <button id="toggleAddFormBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-rose-500 to-rose-600 hover:from-rose-400 hover:to-rose-500 text-white text-xs font-bold shadow-[0_0_18px_rgba(244,63,94,0.4)] transition">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            <span>Sifariş əlavə et</span>
+          </button>
+          <button id="closeDayModalBtn" type="button" class="w-9 h-9 rounded-xl hover:bg-white/10 text-slate-300 flex items-center justify-center transition">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="p-3 sm:p-5 overflow-y-auto soft-scroll space-y-4 flex-1">
+        <div id="dayOrdersList" class="space-y-4"></div>
+
+        <!-- Forma -->
+        <form id="orderForm" class="hidden space-y-3.5 bg-white/[0.04] border border-white/10 rounded-2xl p-3 sm:p-5">
+          <input type="hidden" id="editOrderId" />
+
+          <div class="flex items-center justify-between">
+            <h3 id="formHeading" class="text-sm font-extrabold text-white">Yeni sifariş</h3>
+            <button id="cancelFormBtn" type="button" class="text-xs font-semibold text-slate-400 hover:text-white">Ləğv et</button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="fPhone" class="block text-xs font-bold text-slate-300 mb-1">Müştəri nömrəsi *</label>
+              <input id="fPhone" type="tel" required placeholder="050 123 45 67" class="w-full px-3.5 py-2.5 text-sm rounded-xl cyber-input" />
+            </div>
+            <div>
+              <label for="fTime" class="block text-xs font-bold text-slate-300 mb-1">Saat *</label>
+              <input id="fTime" type="time" required value="10:00" class="w-full px-3.5 py-2.5 text-sm rounded-xl cyber-input" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="fService" class="block text-xs font-bold text-slate-300 mb-1">Xidmət *</label>
+              <input id="fService" type="text" required placeholder="Məs: Dərin təmizlik" class="w-full px-3.5 py-2.5 text-sm rounded-xl cyber-input" />
+            </div>
+            <div>
+              <label for="fPayment" class="block text-xs font-bold text-slate-300 mb-1">Ödəniş</label>
+              <input id="fPayment" type="text" placeholder="Məs: 80 AZN" class="w-full px-3.5 py-2.5 text-sm rounded-xl cyber-input" />
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <label for="fAddressText" class="block text-xs font-bold text-slate-300">Ünvan *</label>
+            <input id="fAddressText" type="text" required placeholder="Məs: Gənclik, bina 12, mənzil 45" class="w-full px-3.5 py-2.5 text-sm rounded-xl cyber-input" />
+            <div class="relative">
+              <i data-lucide="map-pin" class="w-4 h-4 text-emerald-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+              <input id="fMapUrl" type="url" placeholder="Xəritədən tam konum linki" class="w-full pl-9 pr-3.5 py-2.5 text-sm rounded-xl cyber-input" />
+            </div>
+          </div>
+
+          <div>
+            <label for="fNote" class="block text-xs font-bold text-slate-300 mb-1">Qeyd</label>
+            <textarea id="fNote" rows="2" placeholder="Əlavə məlumat..." class="w-full px-3.5 py-2.5 text-sm rounded-xl cyber-input resize-none"></textarea>
+          </div>
+
+          <div class="space-y-2">
+            <label class="block text-xs font-bold text-slate-300">Müştəri ilə yazışma (SS, video, audio)</label>
+            <label class="flex flex-col items-center justify-center gap-1.5 border-2 border-dashed border-emerald-400/35 hover:border-emerald-400/75 bg-white/[0.03] rounded-2xl py-4 px-3 cursor-pointer transition text-center">
+              <div class="w-9 h-9 rounded-full bg-emerald-500/15 text-emerald-300 flex items-center justify-center">
+                <i data-lucide="paperclip" class="w-4 h-4"></i>
+              </div>
+              <span class="text-xs font-semibold text-slate-200">SS (şəkil), video və ya audio əlavə et</span>
+              <input id="fMediaInput" type="file" multiple accept="image/*,video/*,audio/*" class="hidden" />
+            </label>
+            <div id="formMediaPreview" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+          </div>
+
+          <div class="pt-2 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2">
+            <button id="deleteOrderBtn" type="button" class="hidden px-3.5 py-2 rounded-xl text-xs font-bold text-rose-400 hover:bg-rose-500/15 transition">
+              Sil
+            </button>
+            <button type="submit" class="w-full sm:w-auto sm:ml-auto px-6 py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-rose-600 hover:from-rose-400 hover:to-rose-500 text-white text-sm font-bold shadow-[0_0_20px_rgba(244,63,94,0.4)] transition">
+              Yadda saxla
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bildirişlər -->
+  <div id="notifModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-fade">
+    <div class="modal-card rounded-3xl w-full max-w-sm overflow-hidden">
+      <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between">
+        <h3 class="text-sm font-extrabold text-white">Bildirişlər</h3>
+        <button id="closeNotifModalBtn" type="button" class="w-8 h-8 rounded-xl hover:bg-white/10 text-slate-300 flex items-center justify-center">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="notifList" class="p-4 space-y-2.5 max-h-80 overflow-y-auto soft-scroll"></div>
+      <div class="px-4 py-3 border-t border-white/10 bg-black/25">
+        <button id="enableBrowserNotifBtn" type="button" class="text-xs font-bold text-emerald-300 hover:underline">
+          Telefon / brauzer bildirişini aktiv et
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Paylaşım -->
+  <div id="syncModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-fade">
+    <div class="modal-card rounded-3xl w-full max-w-md overflow-hidden">
+      <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between">
+        <h3 class="text-sm font-extrabold text-white">Ortaq paylaşım</h3>
+        <button id="closeSyncModalBtn" type="button" class="w-8 h-8 rounded-xl hover:bg-white/10 text-slate-300 flex items-center justify-center">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label for="cloudUrlInput" class="text-xs font-bold text-slate-200">Canlı sinxronizasiya ünvanı</label>
+            <span id="cloudStatusText" class="text-[11px] font-bold text-slate-400">Bağlı deyil</span>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input id="cloudUrlInput" type="url" placeholder="https://...firebaseio.com" class="flex-1 min-w-0 px-3 py-2 text-xs rounded-xl cyber-input" />
+            <button id="saveCloudBtn" type="button" class="px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 text-xs font-extrabold hover:bg-emerald-400 transition">Qoş</button>
+          </div>
+          <div class="flex items-center gap-3 pt-1">
+            <button id="refreshCloudBtn" type="button" class="hidden text-xs font-bold text-emerald-400 hover:underline">İndi yenilə</button>
+            <button id="disconnectCloudBtn" type="button" class="hidden text-xs font-bold text-rose-400 hover:underline">Bağlantını kəs</button>
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-white/10 space-y-2">
+          <p class="text-xs font-bold text-slate-200">Kod və ya fayl ilə paylaş</p>
+          <div class="flex flex-wrap gap-2">
+            <button id="copyCodeBtn" type="button" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold transition">Kodu kopyala</button>
+            <button id="exportJsonBtn" type="button" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold transition">Fayl endir</button>
+            <label class="cursor-pointer px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold transition">
+              Fayl yüklə
+              <input id="importJsonInput" type="file" accept=".json,application/json" class="hidden" />
+            </label>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-2 pt-1">
+            <input id="importCodeInput" type="text" placeholder="CM6:... kodunu yapışdırın" class="flex-1 px-3 py-1.5 text-xs rounded-xl cyber-input" />
+            <button id="applyCodeBtn" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-500 text-slate-950 text-xs font-extrabold">Yüklə</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Silmə təsdiqi -->
+  <div id="confirmModal" class="fixed inset-0 z-[60] hidden items-center justify-center p-4 modal-fade">
+    <div class="modal-card rounded-2xl w-full max-w-xs p-5 space-y-4">
+      <p id="confirmText" class="text-sm font-bold text-white">Bu sifarişi silmək istəyirsiniz?</p>
+      <div class="flex items-center justify-end gap-2">
+        <button id="confirmNoBtn" type="button" class="px-3.5 py-2 rounded-xl bg-white/10 text-slate-200 text-xs font-bold hover:bg-white/15">Xeyr</button>
+        <button id="confirmYesBtn" type="button" class="px-3.5 py-2 rounded-xl bg-rose-500 text-white text-xs font-bold hover:bg-rose-400">Bəli, sil</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Şəkil böyütmə -->
+  <div id="lightboxModal" class="fixed inset-0 z-[70] hidden items-center justify-center p-4 bg-black/90">
+    <button id="closeLightboxBtn" type="button" class="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center">
+      <i data-lucide="x" class="w-5 h-5"></i>
+    </button>
+    <img id="lightboxImg" src="" alt="Yazışma SS" class="max-w-full max-h-[88vh] rounded-2xl shadow-2xl" />
+  </div>
+
+  <!-- Toast -->
+  <div id="toastBox" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[80] flex flex-col gap-2 pointer-events-none items-center"></div>
+
+  <script>
+    (function () {
+      const ORDERS_KEY = 'cleanmood_aurora_v1';
+      const CLOUD_KEY = 'cleanmood_aurora_cloud';
+      const MODE_KEY = 'cleanmood_aurora_mode';
+      const DB_NAME = 'cleanmood_aurora_media';
+      const DB_STORE = 'media';
+
+      const MONTHS_AZ = [
+        'Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'İyun',
+        'İyul', 'Avqust', 'Sentyabr', 'Oktyabr', 'Noyabr', 'Dekabr'
+      ];
+      const WEEKDAYS_AZ = [
+        'Bazar', 'Bazar ertəsi', 'Çərşənbə axşamı', 'Çərşənbə',
+        'Cümə axşamı', 'Cümə', 'Şənbə'
+      ];
+
+      const today = new Date();
+      const todayIso = toIso(today);
+
+      let state = {
+        orders: [],
+        year: today.getFullYear(),
+        month: today.getMonth(),
+        selectedDate: todayIso,
+        mode: 'partner',
+        draftMedia: [],
+        cloudUrl: '',
+        pollTimer: null,
+        confirmFn: null,
+        lastKnownIds: new Set()
+      };
+
+      const mediaCache = new Map();
+
+      function toIso(d) {
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      }
+      function addDays(offset) {
+        return toIso(new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset));
+      }
+      function formatAzDate(iso) {
+        const [y, m, d] = iso.split('-').map(Number);
+        const dt = new Date(y, m - 1, d);
+        return `${d} ${MONTHS_AZ[m - 1]} ${y}, ${WEEKDAYS_AZ[dt.getDay()]}`;
+      }
+      function esc(s) {
+        return String(s == null ? '' : s)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      }
+      function safeGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+      function safeSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } }
+      function uid() { return 'cm_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6); }
+
+      function makeSampleSS(line1, line2) {
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="520" height="240" viewBox="0 0 520 240">
+          <rect width="520" height="240" rx="18" fill="#0d1522"/>
+          <rect width="520" height="46" rx="18" fill="#065f46"/>
+          <rect y="28" width="520" height="18" fill="#065f46"/>
+          <text x="22" y="29" fill="#d1fae5" font-family="Arial, sans-serif" font-size="14" font-weight="700">Yazışma SS nümunəsi</text>
+          <rect x="20" y="68" width="335" height="58" rx="14" fill="#1b2638"/>
+          <text x="36" y="94" fill="#f1f5f9" font-family="Arial, sans-serif" font-size="14" font-weight="600">${line1}</text>
+          <text x="36" y="113" fill="#94a3b8" font-family="Arial, sans-serif" font-size="11">10:14</text>
+          <rect x="165" y="144" width="335" height="58" rx="14" fill="#047857"/>
+          <text x="181" y="170" fill="#ecfdf5" font-family="Arial, sans-serif" font-size="14" font-weight="600">${line2}</text>
+          <text x="448" y="189" fill="#a7f3d0" font-family="Arial, sans-serif" font-size="11">10:16 ✓✓</text>
+        </svg>`;
+        return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      }
+
+      function getSampleOrders() {
+        return [
+          {
+            id: 'au_1',
+            date: todayIso,
+            phone: '050 412 88 90',
+            time: '11:00',
+            service: 'Dərin ev təmizliyi',
+            payment: '90 AZN (nağd)',
+            addressText: 'Gənclik, F. Xoyski küç. 82, bina 4, mənzil 19',
+            mapUrl: 'https://maps.google.com/?q=40.4001,49.8528',
+            note: '3 otaqlı mənzil. Mətbəx dolabları və balkon şüşələri daxildir.',
+            media: [{ id: 'au_img_1', name: 'ss_genclik.png', type: 'image/svg+xml', inlineUrl: makeSampleSS('Salam, sabah 11:00 uyğundur?', 'Bəli, qeydə aldıq — 90 AZN.') }],
+            sampleVoice: true,
+            seen: false,
+            createdAt: Date.now() - 3600000
+          },
+          {
+            id: 'au_2',
+            date: addDays(2),
+            phone: '055 765 34 21',
+            time: '14:00',
+            service: 'Təmir sonrası təmizlik',
+            payment: '140 AZN (kart)',
+            addressText: '28 May, Nizami küç. 115, 2-ci blok, mənzil 7',
+            mapUrl: 'https://maps.google.com/?q=40.3795,49.8489',
+            note: 'Bütün vasitələr bizdən olacaq. Zəng vurmadan 20 dəqiqə əvvəl xəbər verin.',
+            media: [{ id: 'au_img_2', name: 'ss_28may.png', type: 'image/svg+xml', inlineUrl: makeSampleSS('Öz vasitələriniz gələcək?', 'Bəli, hamısı bizdən olacaq.') }],
+            sampleVoice: false,
+            seen: false,
+            createdAt: Date.now() - 7200000
+          },
+          {
+            id: 'au_3',
+            date: addDays(-1),
+            phone: '070 301 55 44',
+            time: '09:30',
+            service: 'Divan və xalça yuma',
+            payment: '65 AZN (ödənilib)',
+            addressText: 'Nərimanov, Təbriz küç. 28, mənzil 34',
+            mapUrl: 'https://maps.google.com/?q=40.4029,49.8712',
+            note: 'Künc divan və 2 ədəd kiçik xalça.',
+            media: [],
+            sampleVoice: false,
+            seen: true,
+            createdAt: Date.now() - 86400000
+          }
+        ];
+      }
+
+      function showToast(msg, tone = 'dark') {
+        const box = document.getElementById('toastBox');
+        const el = document.createElement('div');
+        const bg = tone === 'red'
+          ? 'bg-rose-600 shadow-[0_0_20px_rgba(244,63,94,0.5)]'
+          : tone === 'green'
+          ? 'bg-emerald-500 text-slate-950 shadow-[0_0_20px_rgba(52,211,153,0.45)]'
+          : 'bg-slate-800 border border-white/15 text-white';
+        el.className = `${bg} px-4 py-2.5 rounded-full text-xs font-extrabold transition-all duration-300`;
+        el.textContent = msg;
+        box.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transform = 'translateY(8px)';
+          setTimeout(() => el.remove(), 300);
+        }, 2500);
+      }
+
+      function copyText(text, msg) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast(msg || 'Kopyalandı', 'green')).catch(() => fallbackCopy(text, msg));
+        } else { fallbackCopy(text, msg); }
+      }
+      function fallbackCopy(text, msg) {
+        const ta = document.createElement('textarea');
+        ta.value = text; ta.style.position = 'fixed'; ta.style.left = '-9999px';
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); showToast(msg || 'Kopyalandı', 'green'); }
+        catch (e) { showToast('Kopyalama alınmadı', 'red'); }
+        ta.remove();
+      }
+
+      function playChime() {
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          const ctx = new AudioCtx();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(660, ctx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.12);
+          gain.gain.setValueAtTime(0.06, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.start(); osc.stop(ctx.currentTime + 0.32);
+        } catch (e) { /* ignore */ }
+      }
+
+      function notifyUser(title, body) {
+        showToast(`${title}: ${body}`, 'red');
+        try {
+          if ('Notification' in window && Notification.permission === 'granted') {
+            new Notification(title, { body });
+          }
+        } catch (e) { /* ignore */ }
+        playChime();
+      }
+
+      function openDb() {
+        return new Promise((resolve, reject) => {
+          try {
+            const req = indexedDB.open(DB_NAME, 1);
+            req.onupgradeneeded = (e) => {
+              const db = e.target.result;
+              if (!db.objectStoreNames.contains(DB_STORE)) db.createObjectStore(DB_STORE, { keyPath: 'id' });
+            };
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+          } catch (err) { reject(err); }
+        });
+      }
+
+      async function saveMediaBlob(id, file) {
+        const url = URL.createObjectURL(file);
+        mediaCache.set(id, { name: file.name, type: file.type, url });
+        try {
+          const db = await openDb();
+          await new Promise((res, rej) => {
+            const tx = db.transaction(DB_STORE, 'readwrite');
+            tx.objectStore(DB_STORE).put({ id, name: file.name, type: file.type, blob: file });
+            tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error);
+          });
+        } catch (e) { /* ignore */ }
+      }
+
+      async function loadMediaRecord(id) {
+        if (mediaCache.has(id)) return mediaCache.get(id);
+        try {
+          const db = await openDb();
+          const rec = await new Promise((res, rej) => {
+            const tx = db.transaction(DB_STORE, 'readonly');
+            const req = tx.objectStore(DB_STORE).get(id);
+            req.onsuccess = () => res(req.result); req.onerror = () => rej(req.error);
+          });
+          if (rec && rec.blob) {
+            const obj = { name: rec.name, type: rec.type, url: URL.createObjectURL(rec.blob) };
+            mediaCache.set(id, obj);
+            return obj;
+          }
+        } catch (e) { /* ignore */ }
+        return null;
+      }
+
+      async function deleteMediaRecord(id) {
+        mediaCache.delete(id);
+        try {
+          const db = await openDb();
+          const tx = db.transaction(DB_STORE, 'readwrite');
+          tx.objectStore(DB_STORE).delete(id);
+        } catch (e) { /* ignore */ }
+      }
+
+      function saveOrdersLocal() { safeSet(ORDERS_KEY, JSON.stringify(state.orders)); }
+
+      function normalizeCloudUrl(raw) {
+        const u = (raw || '').trim().replace(/\/+$/, '');
+        if (!u || !/^https:\/\/[a-zA-Z0-9.-]+/.test(u)) return '';
+        return u;
+      }
+
+      async function pushCloud() {
+        if (!state.cloudUrl) return;
+        try {
+          const res = await fetch(`${state.cloudUrl}/cleanmood_aurora.json`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ updatedAt: Date.now(), orders: state.orders })
+          });
+          if (!res.ok) throw new Error('HTTP');
+          updateSyncUI(true);
+        } catch (e) { updateSyncUI(false); }
+      }
+
+      async function pullCloud(silent = false) {
+        if (!state.cloudUrl) return;
+        try {
+          const res = await fetch(`${state.cloudUrl}/cleanmood_aurora.json`);
+          if (!res.ok) throw new Error('HTTP');
+          const data = await res.json();
+          if (data && Array.isArray(data.orders)) {
+            const newUnseen = data.orders.filter(o => !o.seen && !state.lastKnownIds.has(o.id));
+            state.orders = data.orders;
+            state.lastKnownIds = new Set(state.orders.map(o => o.id));
+            saveOrdersLocal();
+            renderCalendar();
+            renderNotifBadge();
+            if (!document.getElementById('dayModal').classList.contains('hidden')) renderDayOrders();
+            if (newUnseen.length > 0) notifyUser('Yeni sifariş', `${newUnseen[0].date} • ${newUnseen[0].time}`);
+            else if (!silent) showToast('Təqvim yeniləndi', 'green');
+          }
+          updateSyncUI(true);
+        } catch (e) {
+          updateSyncUI(false);
+          if (!silent) showToast('Bağlantı xətası', 'red');
+        }
+      }
+
+      function updateSyncUI(ok) {
+        const dot = document.getElementById('syncDot');
+        const txt = document.getElementById('cloudStatusText');
+        const ref = document.getElementById('refreshCloudBtn');
+        const disc = document.getElementById('disconnectCloudBtn');
+
+        if (!state.cloudUrl) {
+          dot.className = 'absolute bottom-1 right-1 w-2 h-2 rounded-full bg-slate-500 ring-2 ring-[#0c121c]';
+          txt.textContent = 'Bağlı deyil';
+          txt.className = 'text-[11px] font-bold text-slate-400';
+          ref.classList.add('hidden'); disc.classList.add('hidden');
+        } else if (ok) {
+          dot.className = 'absolute bottom-1 right-1 w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)] ring-2 ring-[#0c121c]';
+          txt.textContent = 'Qoşulub';
+          txt.className = 'text-[11px] font-bold text-emerald-400';
+          ref.classList.remove('hidden'); disc.classList.remove('hidden');
+        } else {
+          dot.className = 'absolute bottom-1 right-1 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-[#0c121c]';
+          txt.textContent = 'Xəta';
+          txt.className = 'text-[11px] font-bold text-rose-400';
+          ref.classList.remove('hidden'); disc.classList.remove('hidden');
+        }
+      }
+
+      function startPolling() {
+        if (state.pollTimer) clearInterval(state.pollTimer);
+        if (!state.cloudUrl) return;
+        pullCloud(true);
+        state.pollTimer = setInterval(() => pullCloud(true), 15000);
+      }
+
+      function commit() {
+        state.lastKnownIds = new Set(state.orders.map(o => o.id));
+        saveOrdersLocal();
+        renderCalendar();
+        renderNotifBadge();
+        if (state.cloudUrl) pushCloud();
+      }
+
+      function setMode() { state.mode = 'owner'; }
+
+      function renderModeUI() {
+        const isPartner = state.mode === 'partner';
+        const addBtn = document.getElementById('toggleAddFormBtn');
+        if (addBtn) {
+          if (isPartner) addBtn.classList.add('hidden');
+          else addBtn.classList.remove('hidden');
+        }
+      }
+
+      function renderNotifBadge() {
+        const unseen = state.orders.filter(o => !o.seen);
+        const badge = document.getElementById('notifBadge');
+        if (unseen.length > 0) {
+          badge.textContent = unseen.length;
+          badge.classList.remove('hidden');
+        } else {
+          badge.classList.add('hidden');
+        }
+      }
+
+      function renderCalendar() {
+        document.getElementById('monthTitle').textContent = `${MONTHS_AZ[state.month]} ${state.year}`;
+        const grid = document.getElementById('calendarGrid');
+
+        const firstDay = new Date(state.year, state.month, 1);
+        const startOffset = (firstDay.getDay() + 6) % 7;
+        const daysInMonth = new Date(state.year, state.month + 1, 0).getDate();
+        const prevMonthDays = new Date(state.year, state.month, 0).getDate();
+        const totalCells = Math.ceil((startOffset + daysInMonth) / 7) * 7;
+
+        let html = '';
+        for (let i = 0; i < totalCells; i++) {
+          let dt;
+          let inMonth = true;
+          if (i < startOffset) {
+            dt = new Date(state.year, state.month - 1, prevMonthDays - startOffset + i + 1);
+            inMonth = false;
+          } else if (i >= startOffset + daysInMonth) {
+            dt = new Date(state.year, state.month + 1, i - startOffset - daysInMonth + 1);
+            inMonth = false;
+          } else {
+            dt = new Date(state.year, state.month, i - startOffset + 1);
+          }
+
+          const iso = toIso(dt);
+          const dayOrders = state.orders.filter(o => o.date === iso).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+          const hasUnseen = dayOrders.some(o => !o.seen);
+          const hasAny = dayOrders.length > 0;
+          const isToday = iso === todayIso;
+
+          let cls = 'cal-tile relative p-1.5 sm:p-2.5 flex flex-col justify-between text-left focus:outline-none ';
+          if (hasUnseen) cls += 'tile-red ';
+          else if (hasAny) cls += 'tile-green ';
+          else cls += 'tile-empty ';
+          if (isToday) cls += 'tile-today ';
+          if (!inMonth) cls += 'opacity-25 ';
+
+          const numCls = isToday
+            ? 'bg-white text-slate-950 shadow-sm'
+            : hasUnseen
+            ? 'text-white'
+            : hasAny
+            ? 'text-emerald-50'
+            : 'text-slate-200';
+
+          let badgeHtml = '';
+          if (hasAny) {
+            const first = dayOrders[0];
+            const pillColor = hasUnseen
+              ? 'bg-black/35 text-rose-50 border border-rose-300/35'
+              : 'bg-black/35 text-emerald-50 border border-emerald-300/35';
+            badgeHtml = `
+              <div class="w-full space-y-1 mt-1">
+                <div class="hidden sm:flex items-center gap-1 px-1.5 py-0.5 rounded-lg text-[10px] font-bold truncate ${pillColor}">
+                  <span class="w-1.5 h-1.5 rounded-full shrink-0 ${hasUnseen ? 'bg-rose-300' : 'bg-emerald-300'}"></span>
+                  <span class="truncate">${esc(first.time)} ${esc(first.service)}</span>
+                </div>
+                ${dayOrders.length > 1 ? `<div class="hidden sm:block text-[10px] font-bold pl-1 ${hasUnseen ? 'text-rose-100' : 'text-emerald-100'}">+${dayOrders.length - 1} daha</div>` : ''}
+                <div class="flex sm:hidden items-center justify-center gap-1">
+                  ${dayOrders.slice(0, 3).map(o => `<span class="w-2 h-2 rounded-full ${o.seen ? 'bg-emerald-300' : 'bg-rose-300'}"></span>`).join('')}
+                </div>
+              </div>
+            `;
+          }
+
+          html += `
+            <button type="button" data-iso="${iso}" class="${cls}">
+              <div class="flex items-center justify-between w-full">
+                <span class="day-num inline-flex items-center justify-center w-6 h-6 sm:w-7 sm:h-7 rounded-full text-xs sm:text-sm font-extrabold ${numCls}">${dt.getDate()}</span>
+                ${hasUnseen ? `<span class="w-2 h-2 rounded-full bg-rose-300 pulse-ring hidden sm:inline-block"></span>` : ''}
+              </div>
+              ${badgeHtml}
+            </button>
+          `;
+        }
+        grid.innerHTML = html;
+        grid.querySelectorAll('button[data-iso]').forEach(btn => {
+          btn.addEventListener('click', () => openDayModal(btn.getAttribute('data-iso')));
+        });
+      }
+
+      function openDayModal(iso) {
+        state.selectedDate = iso;
+        const [y, m] = iso.split('-').map(Number);
+        state.year = y; state.month = m - 1;
+        document.getElementById('dayModalTitle').textContent = formatAzDate(iso);
+
+        const dayOrders = state.orders.filter(o => o.date === iso);
+        const modal = document.getElementById('dayModal');
+        modal.classList.remove('hidden'); modal.classList.add('flex');
+
+        renderDayOrders();
+        if (dayOrders.length === 0 && state.mode === 'owner') showOrderForm(null);
+        else hideOrderForm();
+        lucide.createIcons();
+      }
+
+      function closeDayModal() {
+        const modal = document.getElementById('dayModal');
+        modal.classList.add('hidden'); modal.classList.remove('flex');
+        hideOrderForm();
+      }
+
+      function hideOrderForm() {
+        document.getElementById('orderForm').classList.add('hidden');
+        state.draftMedia = [];
+        document.getElementById('formMediaPreview').innerHTML = '';
+      }
+
+      function showOrderForm(orderId) {
+        if (state.mode === 'partner') return;
+        const form = document.getElementById('orderForm');
+        form.reset(); form.classList.remove('hidden');
+        state.draftMedia = [];
+
+        const delBtn = document.getElementById('deleteOrderBtn');
+        if (orderId) {
+          const o = state.orders.find(x => x.id === orderId);
+          if (!o) return;
+          document.getElementById('formHeading').textContent = 'Sifarişi düzəlt';
+          document.getElementById('editOrderId').value = o.id;
+          document.getElementById('fPhone').value = o.phone || '';
+          document.getElementById('fTime').value = o.time || '10:00';
+          document.getElementById('fService').value = o.service || '';
+          document.getElementById('fPayment').value = o.payment || '';
+          document.getElementById('fAddressText').value = o.addressText || '';
+          document.getElementById('fMapUrl').value = o.mapUrl || '';
+          document.getElementById('fNote').value = o.note || '';
+          state.draftMedia = Array.isArray(o.media) ? [...o.media] : [];
+          delBtn.classList.remove('hidden');
+        } else {
+          document.getElementById('formHeading').textContent = 'Yeni sifariş';
+          document.getElementById('editOrderId').value = '';
+          document.getElementById('fTime').value = '10:00';
+          delBtn.classList.add('hidden');
+        }
+        renderFormMediaPreview();
+      }
+
+      async function renderFormMediaPreview() {
+        const box = document.getElementById('formMediaPreview');
+        if (!state.draftMedia.length) { box.innerHTML = ''; return; }
+        let html = '';
+        for (const m of state.draftMedia) {
+          const rec = m.inlineUrl ? { url: m.inlineUrl } : await loadMediaRecord(m.id);
+          const url = rec ? rec.url : '';
+          let inner = '';
+          if (m.type.startsWith('image/') && url) inner = `<img src="${url}" class="w-full h-20 object-cover" alt="${esc(m.name)}" />`;
+          else if (m.type.startsWith('video/') && url) inner = `<video src="${url}" class="w-full h-20 object-cover bg-black"></video>`;
+          else if (m.type.startsWith('audio/')) inner = `<div class="h-20 bg-white/5 flex flex-col items-center justify-center px-2 text-center"><i data-lucide="mic" class="w-4 h-4 text-emerald-400 mb-1"></i><span class="text-[10px] text-slate-200 truncate w-full">${esc(m.name)}</span></div>`;
+          else inner = `<div class="h-20 bg-white/5 flex items-center justify-center px-2 text-[10px] text-slate-400 truncate">${esc(m.name)}</div>`;
+          html += `
+            <div class="relative rounded-xl overflow-hidden border border-white/15 bg-black/30">
+              ${inner}
+              <button type="button" data-remove-draft="${m.id}" class="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/80 text-white flex items-center justify-center text-xs hover:bg-rose-500 transition">×</button>
+            </div>
+          `;
+        }
+        box.innerHTML = html;
+        box.querySelectorAll('[data-remove-draft]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-remove-draft');
+            state.draftMedia = state.draftMedia.filter(x => x.id !== id);
+            renderFormMediaPreview();
+          });
+        });
+        lucide.createIcons();
+      }
+
+      async function renderDayOrders() {
+        const list = state.orders
+          .filter(o => o.date === state.selectedDate)
+          .sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+
+        const container = document.getElementById('dayOrdersList');
+        const isPartner = state.mode === 'partner';
+
+        if (list.length === 0) {
+          container.innerHTML = isPartner
+            ? `<div class="py-10 text-center text-sm font-semibold text-slate-400">Bu gün üçün sifariş yoxdur.</div>`
+            : '';
+          return;
+        }
+
+        let html = '';
+        for (const o of list) {
+          const isSeen = Boolean(o.seen);
+          const cardCls = isSeen
+            ? 'border-emerald-400/50 bg-gradient-to-br from-emerald-950/60 to-[#0d1420] shadow-[0_0_24px_-8px_rgba(16,185,129,0.4)]'
+            : 'border-rose-400/55 bg-gradient-to-br from-rose-950/60 to-[#0d1420] shadow-[0_0_24px_-8px_rgba(244,63,94,0.4)]';
+          const pillCls = isSeen
+            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
+            : 'bg-rose-500/20 text-rose-200 border border-rose-400/45';
+
+          let mediaItems = '';
+          if (Array.isArray(o.media) && o.media.length > 0) {
+            for (const m of o.media) {
+              const rec = m.inlineUrl ? { url: m.inlineUrl, name: m.name, type: m.type } : await loadMediaRecord(m.id);
+              if (!rec) mediaItems += `<div class="rounded-xl bg-white/5 border border-white/10 p-2 text-[11px] text-slate-400 truncate">${esc(m.name)}</div>`;
+              else if (m.type.startsWith('image/')) mediaItems += `<button type="button" data-zoom-img="${rec.url}" class="block rounded-xl overflow-hidden border border-white/15 bg-black/30 col-span-2 sm:col-span-1"><img src="${rec.url}" alt="${esc(m.name)}" class="w-full h-32 object-cover hover:opacity-90 transition" /></button>`;
+              else if (m.type.startsWith('video/')) mediaItems += `<video src="${rec.url}" controls class="w-full max-h-44 rounded-xl border border-white/15 bg-black col-span-2"></video>`;
+              else if (m.type.startsWith('audio/')) mediaItems += `<div class="col-span-2 rounded-xl border border-white/15 bg-black/30 p-2.5 space-y-1"><p class="text-[11px] font-semibold text-slate-200 truncate">${esc(m.name)}</p><audio src="${rec.url}" controls class="w-full h-8"></audio></div>`;
+            }
+          }
+
+          const sampleVoiceHtml = o.sampleVoice ? `
+            <div class="rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3 py-2 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <button type="button" data-play-sample-voice class="w-8 h-8 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 flex items-center justify-center shrink-0 transition shadow-[0_0_12px_rgba(52,211,153,0.45)]">
+                  <i data-lucide="play" class="w-3.5 h-3.5 ml-0.5"></i>
+                </button>
+                <div class="min-w-0">
+                  <p class="text-xs font-bold text-white truncate">Səsli mesaj (nümunə)</p>
+                  <p class="text-[10px] text-emerald-300/80">0:08 • səs faylı</p>
+                </div>
+              </div>
+              <div class="flex items-end gap-0.5 h-4 shrink-0" aria-hidden="true">
+                <span class="w-1 h-2 bg-emerald-400 rounded-full"></span>
+                <span class="w-1 h-4 bg-emerald-300 rounded-full"></span>
+                <span class="w-1 h-3 bg-emerald-400 rounded-full"></span>
+                <span class="w-1 h-4 bg-emerald-500 rounded-full"></span>
+                <span class="w-1 h-2 bg-emerald-400 rounded-full"></span>
+              </div>
+            </div>
+          ` : '';
+
+          const mediaHtml = `
+            <div class="bg-black/30 rounded-2xl border border-white/10 p-3 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <p class="text-[10px] font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
+                  <i data-lucide="message-square" class="w-3.5 h-3.5 text-emerald-400"></i>
+                  <span>Müştəri ilə yazışma</span>
+                </p>
+                <span class="text-[10px] font-semibold text-slate-500">SS • Video • Audio</span>
+              </div>
+              ${sampleVoiceHtml}
+              ${mediaItems ? `<div class="grid grid-cols-2 gap-2">${mediaItems}</div>` : (!o.sampleVoice ? `<p class="text-xs text-slate-500">Fayl əlavə edilməyib.</p>` : '')}
+            </div>
+          `;
+
+          let actionHtml = '';
+          if (isPartner) {
+            actionHtml = !isSeen
+              ? `<button type="button" data-mark-seen="${o.id}" class="w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-500 hover:from-emerald-300 hover:to-teal-400 text-slate-950 text-sm font-extrabold shadow-[0_0_24px_rgba(52,211,153,0.45)] flex items-center justify-center gap-2 transition">
+                  <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                  <span>Sifarişi gördüm — OK</span>
+                </button>`
+              : `<div class="w-full py-2.5 rounded-2xl bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-xs font-bold flex items-center justify-center gap-1.5">
+                  <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                  <span>Təsdiqlənib</span>
+                </div>`;
+          }
+
+          html += `
+            <article class="rounded-2xl border ${cardCls} p-4 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full ${pillCls}">
+                  <span class="w-2 h-2 rounded-full ${isSeen ? 'bg-emerald-400' : 'bg-rose-400'}"></span>
+                  ${isSeen ? 'Görülüb' : 'Yeni sifariş'}
+                </span>
+
+                ${!isPartner ? `
+                  <div class="flex items-center gap-1">
+                    <button type="button" data-share-order="${o.id}" class="w-8 h-8 rounded-xl text-slate-300 hover:bg-white/10 hover:text-white flex items-center justify-center transition" title="Bildiriş mətnini kopyala">
+                      <i data-lucide="send" class="w-4 h-4"></i>
+                    </button>
+                    <button type="button" data-edit-order="${o.id}" class="w-8 h-8 rounded-xl text-slate-300 hover:bg-white/10 hover:text-white flex items-center justify-center transition" title="Düzəlt">
+                      <i data-lucide="pencil" class="w-4 h-4"></i>
+                    </button>
+                  </div>
+                ` : ''}
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-sm">
+                <div class="bg-black/30 rounded-xl border border-white/10 px-3 py-2">
+                  <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Müştəri nömrəsi</p>
+                  <a href="tel:${esc(o.phone)}" class="font-bold text-white hover:text-emerald-300">${esc(o.phone)}</a>
+                </div>
+                <div class="bg-black/30 rounded-xl border border-white/10 px-3 py-2">
+                  <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Saat</p>
+                  <p class="font-bold text-white">${esc(o.time)}</p>
+                </div>
+                <div class="bg-black/30 rounded-xl border border-white/10 px-3 py-2">
+                  <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Xidmət</p>
+                  <p class="font-bold text-white wrap-anywhere">${esc(o.service)}</p>
+                </div>
+                <div class="bg-black/30 rounded-xl border border-white/10 px-3 py-2">
+                  <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Ödəniş</p>
+                  <p class="font-bold text-white">${esc(o.payment || '—')}</p>
+                </div>
+              </div>
+
+              <div class="bg-black/30 rounded-xl border border-white/10 px-3.5 py-2.5 space-y-1.5">
+                <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Ünvan</p>
+                <p class="text-sm font-semibold text-white wrap-anywhere">${esc(o.addressText)}</p>
+                ${o.mapUrl ? `
+                  <a href="${esc(o.mapUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-300 text-xs font-bold transition">
+                    <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>
+                    <span>Xəritədə konumu aç</span>
+                  </a>
+                ` : ''}
+              </div>
+
+              ${o.note ? `
+                <div class="bg-black/30 rounded-xl border border-white/10 px-3.5 py-2.5">
+                  <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-0.5">Qeyd</p>
+                  <p class="text-sm text-slate-200 whitespace-pre-wrap wrap-anywhere">${esc(o.note)}</p>
+                </div>
+              ` : ''}
+
+              ${mediaHtml}
+              ${actionHtml}
+            </article>
+          `;
+        }
+
+        container.innerHTML = html;
+
+        container.querySelectorAll('[data-mark-seen]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const target = state.orders.find(x => x.id === btn.getAttribute('data-mark-seen'));
+            if (target) {
+              target.seen = true;
+              commit();
+              renderDayOrders();
+              showToast('Sifariş görüldü — yaşıl oldu', 'green');
+            }
+          });
+        });
+
+        container.querySelectorAll('[data-edit-order]').forEach(btn => {
+          btn.addEventListener('click', () => showOrderForm(btn.getAttribute('data-edit-order')));
+        });
+
+        container.querySelectorAll('[data-share-order]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const o = state.orders.find(x => x.id === btn.getAttribute('data-share-order'));
+            if (!o) return;
+            const lines = [
+              `Cleanmood — Yeni sifariş`,
+              `Tarix: ${o.date} | Saat: ${o.time}`,
+              `Müştəri nömrəsi: ${o.phone}`,
+              `Xidmət: ${o.service}`,
+              `Ünvan: ${o.addressText}`,
+              o.mapUrl ? `Konum: ${o.mapUrl}` : null,
+              o.payment ? `Ödəniş: ${o.payment}` : null,
+              o.note ? `Qeyd: ${o.note}` : null
+            ].filter(Boolean);
+            copyText(lines.join('\n'), 'Bildiriş mətni kopyalandı');
+          });
+        });
+
+        container.querySelectorAll('[data-play-sample-voice]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            playChime();
+            showToast('Nümunə səsli mesaj səsləndirildi', 'green');
+          });
+        });
+
+        container.querySelectorAll('[data-zoom-img]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            document.getElementById('lightboxImg').src = btn.getAttribute('data-zoom-img');
+            const lb = document.getElementById('lightboxModal');
+            lb.classList.remove('hidden'); lb.classList.add('flex');
+          });
+        });
+
+        lucide.createIcons();
+      }
+
+      function renderNotifList() {
+        const list = state.orders.filter(o => !o.seen).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+        const box = document.getElementById('notifList');
+        if (list.length === 0) {
+          box.innerHTML = `<p class="text-xs font-medium text-slate-400 text-center py-8">Yeni sifariş yoxdur.</p>`;
+          return;
+        }
+        box.innerHTML = list.map(o => `
+          <button type="button" data-open-iso="${o.date}" class="w-full text-left rounded-2xl border border-rose-400/40 bg-rose-500/15 hover:bg-rose-500/25 p-3.5 transition">
+            <div class="flex items-center justify-between text-xs font-bold text-rose-300">
+              <span>${esc(o.date)} • ${esc(o.time)}</span>
+              <span>Yeni</span>
+            </div>
+            <p class="text-sm font-bold text-white mt-1 truncate">${esc(o.service)}</p>
+            <p class="text-xs text-slate-300 truncate">${esc(o.addressText)}</p>
+          </button>
+        `).join('');
+
+        box.querySelectorAll('[data-open-iso]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            document.getElementById('notifModal').classList.add('hidden');
+            document.getElementById('notifModal').classList.remove('flex');
+            openDayModal(btn.getAttribute('data-open-iso'));
+          });
+        });
+      }
+
+      function openConfirm(text, fn) {
+        document.getElementById('confirmText').textContent = text;
+        state.confirmFn = fn;
+        const m = document.getElementById('confirmModal');
+        m.classList.remove('hidden'); m.classList.add('flex');
+      }
+
+      function bindEvents() {
+        
+
+        document.getElementById('prevMonthBtn').addEventListener('click', () => {
+          state.month--;
+          if (state.month < 0) { state.month = 11; state.year--; }
+          renderCalendar();
+        });
+        document.getElementById('nextMonthBtn').addEventListener('click', () => {
+          state.month++;
+          if (state.month > 11) { state.month = 0; state.year++; }
+          renderCalendar();
+        });
+        document.getElementById('todayBtn').addEventListener('click', () => {
+          state.year = today.getFullYear(); state.month = today.getMonth();
+          renderCalendar();
+        });
+
+        document.getElementById('closeDayModalBtn').addEventListener('click', closeDayModal);
+        document.getElementById('toggleAddFormBtn').addEventListener('click', () => showOrderForm(null));
+        document.getElementById('cancelFormBtn').addEventListener('click', hideOrderForm);
+
+        document.getElementById('fMediaInput').addEventListener('change', async (e) => {
+          const files = Array.from(e.target.files || []);
+          for (const f of files) {
+            const id = uid();
+            await saveMediaBlob(id, f);
+            state.draftMedia.push({ id, name: f.name, type: f.type });
+          }
+          e.target.value = '';
+          renderFormMediaPreview();
+        });
+
+        document.getElementById('orderForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          if (state.mode === 'partner') return;
+          const editId = document.getElementById('editOrderId').value;
+          const existing = editId ? state.orders.find(x => x.id === editId) : null;
+
+          const item = {
+            id: editId || uid(),
+            date: state.selectedDate,
+            phone: document.getElementById('fPhone').value.trim(),
+            time: document.getElementById('fTime').value || '10:00',
+            service: document.getElementById('fService').value.trim(),
+            payment: document.getElementById('fPayment').value.trim(),
+            addressText: document.getElementById('fAddressText').value.trim(),
+            mapUrl: document.getElementById('fMapUrl').value.trim(),
+            note: document.getElementById('fNote').value.trim(),
+            media: [...state.draftMedia],
+            sampleVoice: existing ? Boolean(existing.sampleVoice) : false,
+            seen: existing ? Boolean(existing.seen) : false,
+            createdAt: existing ? existing.createdAt : Date.now()
+          };
+
+          if (existing) {
+            const idx = state.orders.findIndex(x => x.id === editId);
+            if (idx !== -1) state.orders[idx] = item;
+            showToast('Sifariş yeniləndi');
+          } else {
+            state.orders.push(item);
+            notifyUser('Yeni sifariş', `${item.date} • ${item.time}`);
+          }
+
+          hideOrderForm();
+          commit();
+          renderDayOrders();
+        });
+
+        document.getElementById('deleteOrderBtn').addEventListener('click', () => {
+          const id = document.getElementById('editOrderId').value;
+          if (!id) return;
+          openConfirm('Bu sifarişi silmək istəyirsiniz?', async () => {
+            const target = state.orders.find(x => x.id === id);
+            if (target && Array.isArray(target.media)) {
+              for (const m of target.media) await deleteMediaRecord(m.id);
+            }
+            state.orders = state.orders.filter(x => x.id !== id);
+            hideOrderForm();
+            commit();
+            renderDayOrders();
+            showToast('Sifariş silindi');
+          });
+        });
+
+        document.getElementById('notifBtn').addEventListener('click', () => {
+          renderNotifList();
+          const m = document.getElementById('notifModal');
+          m.classList.remove('hidden'); m.classList.add('flex');
+        });
+        document.getElementById('closeNotifModalBtn').addEventListener('click', () => {
+          const m = document.getElementById('notifModal');
+          m.classList.add('hidden'); m.classList.remove('flex');
+        });
+        document.getElementById('enableBrowserNotifBtn').addEventListener('click', () => {
+          try {
+            if (!('Notification' in window)) { showToast('Bu brauzer bildirişi dəstəkləmir', 'red'); return; }
+            Notification.requestPermission().then(res => {
+              if (res === 'granted') showToast('Bildirişlər aktiv edildi', 'green');
+              else showToast('Bildirişə icazə verilmədi', 'red');
+            });
+          } catch (e) { showToast('Bildiriş aktiv edilmədi', 'red'); }
+        });
+
+        document.getElementById('syncOpenBtn').addEventListener('click', () => {
+          document.getElementById('cloudUrlInput').value = state.cloudUrl;
+          const m = document.getElementById('syncModal');
+          m.classList.remove('hidden'); m.classList.add('flex');
+        });
+        document.getElementById('closeSyncModalBtn').addEventListener('click', () => {
+          const m = document.getElementById('syncModal');
+          m.classList.add('hidden'); m.classList.remove('flex');
+        });
+
+        document.getElementById('saveCloudBtn').addEventListener('click', () => {
+          const u = normalizeCloudUrl(document.getElementById('cloudUrlInput').value);
+          if (!u) { showToast('Düzgün https:// ünvanı yazın', 'red'); return; }
+          state.cloudUrl = u;
+          safeSet(CLOUD_KEY, u);
+          startPolling();
+          showToast('Qoşulur...');
+        });
+        document.getElementById('refreshCloudBtn').addEventListener('click', () => pullCloud(false));
+        document.getElementById('disconnectCloudBtn').addEventListener('click', () => {
+          state.cloudUrl = ''; safeSet(CLOUD_KEY, '');
+          if (state.pollTimer) clearInterval(state.pollTimer);
+          updateSyncUI(false); showToast('Bağlantı kəsildi');
+        });
+
+        document.getElementById('copyCodeBtn').addEventListener('click', () => {
+          try {
+            const enc = btoa(unescape(encodeURIComponent(JSON.stringify(state.orders))));
+            copyText('CM6:' + enc, 'Kod kopyalandı');
+          } catch (e) { showToast('Kod yaradılmadı', 'red'); }
+        });
+        document.getElementById('applyCodeBtn').addEventListener('click', () => {
+          const raw = document.getElementById('importCodeInput').value.trim();
+          if (!raw.startsWith('CM6:')) { showToast('Kod yanlışdır', 'red'); return; }
+          try {
+            const parsed = JSON.parse(decodeURIComponent(escape(atob(raw.slice(4)))));
+            if (!Array.isArray(parsed)) throw new Error('err');
+            state.orders = parsed;
+            document.getElementById('importCodeInput').value = '';
+            commit(); showToast('Sifarişlər yükləndi', 'green');
+          } catch (e) { showToast('Kod oxunmadı', 'red'); }
+        });
+
+        document.getElementById('exportJsonBtn').addEventListener('click', () => {
+          const blob = new Blob([JSON.stringify(state.orders, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url; a.download = `cleanmood_sefeq_${todayIso}.json`;
+          document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+          showToast('Fayl endirildi', 'green');
+        });
+        document.getElementById('importJsonInput').addEventListener('change', (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+          const r = new FileReader();
+          r.onload = () => {
+            try {
+              const parsed = JSON.parse(r.result);
+              if (!Array.isArray(parsed)) throw new Error('err');
+              state.orders = parsed; commit(); showToast('Fayl yükləndi', 'green');
+            } catch (err) { showToast('Fayl formatı yanlışdır', 'red'); }
+          };
+          r.readAsText(file); e.target.value = '';
+        });
+
+        document.getElementById('confirmNoBtn').addEventListener('click', () => {
+          state.confirmFn = null;
+          document.getElementById('confirmModal').classList.add('hidden');
+          document.getElementById('confirmModal').classList.remove('flex');
+        });
+        document.getElementById('confirmYesBtn').addEventListener('click', () => {
+          const fn = state.confirmFn; state.confirmFn = null;
+          document.getElementById('confirmModal').classList.add('hidden');
+          document.getElementById('confirmModal').classList.remove('flex');
+          if (fn) fn();
+        });
+
+        document.getElementById('closeLightboxBtn').addEventListener('click', () => {
+          document.getElementById('lightboxModal').classList.add('hidden');
+          document.getElementById('lightboxModal').classList.remove('flex');
+        });
+        document.getElementById('lightboxModal').addEventListener('click', (e) => {
+          if (e.target.id === 'lightboxModal') {
+            e.target.classList.add('hidden'); e.target.classList.remove('flex');
+          }
+        });
+
+        ['dayModal', 'notifModal', 'syncModal', 'confirmModal'].forEach(id => {
+          document.getElementById(id).addEventListener('click', (e) => {
+            if (e.target.id === id) { e.target.classList.add('hidden'); e.target.classList.remove('flex'); }
+          });
+        });
+      }
+
+      function init() {
+        const raw = safeGet(ORDERS_KEY);
+        if (raw) {
+          try {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) state.orders = parsed;
+          } catch (e) { state.orders = getSampleOrders(); }
+        } else {
+          state.orders = getSampleOrders();
+          saveOrdersLocal();
+        }
+        state.lastKnownIds = new Set(state.orders.map(o => o.id));
+
+        state.mode = 'owner';
+
+        const savedCloud = safeGet(CLOUD_KEY) || 'https://cleanmood-96dcd-default-rtdb.firebaseio.com';
+        if (savedCloud) { state.cloudUrl = savedCloud; startPolling(); }
+        updateSyncUI(Boolean(state.cloudUrl));
+        renderModeUI();
+        bindEvents();
+        renderCalendar();
+        renderNotifBadge();
+        lucide.createIcons();
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
