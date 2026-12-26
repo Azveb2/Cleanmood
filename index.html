@@ -480,6 +480,19 @@
     <img id="lightboxImg" src="" alt="Yazışma SS" class="max-w-full max-h-[88vh] rounded-2xl shadow-2xl" />
   </div>
 
+  <!-- Media açılışı (şəkil / video / audio) -->
+  <div id="mediaModal" class="fixed inset-0 z-[75] hidden items-center justify-center p-3 sm:p-4 bg-black/90" role="dialog" aria-modal="true">
+    <div class="w-full max-w-3xl max-h-[94vh] flex flex-col rounded-2xl overflow-hidden bg-[#0b111c] border border-white/12 shadow-2xl">
+      <div class="px-4 py-3 border-b border-white/10 flex items-center justify-between gap-2 shrink-0 bg-white/[0.03]">
+        <p id="mediaModalTitle" class="text-xs sm:text-sm font-bold text-slate-100 truncate min-w-0"></p>
+        <button id="closeMediaModalBtn" type="button" class="w-9 h-9 rounded-xl hover:bg-white/10 text-slate-200 flex items-center justify-center shrink-0 transition" aria-label="Bağla">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="mediaModalBody" class="flex-1 min-h-0 flex items-center justify-center p-3 sm:p-4 overflow-auto soft-scroll"></div>
+    </div>
+  </div>
+
   <!-- Toast -->
   <div id="toastBox" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[80] flex flex-col gap-2 pointer-events-none items-center"></div>
 
@@ -513,7 +526,8 @@
         cloudUrl: '',
         pollTimer: null,
         confirmFn: null,
-        lastKnownIds: new Set()
+        lastKnownIds: new Set(),
+        mediaMap: new Map()
       };
 
       const mediaCache = new Map();
@@ -679,7 +693,7 @@
 
       async function saveMediaBlob(id, file) {
         const url = URL.createObjectURL(file);
-        mediaCache.set(id, { name: file.name, type: file.type, url });
+        mediaCache.set(id, { name: file.name, type: file.type, url, blob: file });
         try {
           const db = await openDb();
           await new Promise((res, rej) => {
@@ -700,7 +714,7 @@
             req.onsuccess = () => res(req.result); req.onerror = () => rej(req.error);
           });
           if (rec && rec.blob) {
-            const obj = { name: rec.name, type: rec.type, url: URL.createObjectURL(rec.blob) };
+            const obj = { name: rec.name, type: rec.type, url: URL.createObjectURL(rec.blob), blob: rec.blob };
             mediaCache.set(id, obj);
             return obj;
           }
@@ -717,7 +731,51 @@
         } catch (e) { /* ignore */ }
       }
 
-      function saveOrdersLocal() { safeSet(ORDERS_KEY, JSON.stringify(state.orders)); }
+      function readFileAsDataUrl(file) {
+        return new Promise((resolve, reject) => {
+          try {
+            const fr = new FileReader();
+            fr.onload = () => resolve(String(fr.result || ''));
+            fr.onerror = () => reject(fr.error);
+            fr.readAsDataURL(file);
+          } catch (e) { reject(e); }
+        });
+      }
+
+      async function hydrateInlineMedia() {
+        let changed = false;
+        for (const o of state.orders) {
+          if (!o || !Array.isArray(o.media)) continue;
+          for (const m of o.media) {
+            if (!m || m.inlineUrl) continue;
+            const rec = await loadMediaRecord(m.id);
+            if (rec && rec.blob) {
+              try { m.inlineUrl = await readFileAsDataUrl(rec.blob); changed = true; } catch (e) { /* ignore */ }
+            }
+          }
+        }
+        if (changed) {
+          state.lastKnownIds = new Set(state.orders.map(o => o.id));
+          saveOrdersLocal();
+          renderCalendar();
+          renderNotifBadge();
+          if (!document.getElementById('dayModal').classList.contains('hidden')) renderDayOrders();
+          if (state.cloudUrl) pushCloud();
+        }
+        return changed;
+      }
+
+      function saveOrdersLocal() {
+        try {
+          const json = JSON.stringify(state.orders);
+          if (json.length <= 4500000) { safeSet(ORDERS_KEY, json); return; }
+          const slim = state.orders.map(o => ({
+            ...o,
+            media: Array.isArray(o.media) ? o.media.map(m => { const c = { ...m }; delete c.inlineUrl; return c; }) : o.media
+          }));
+          safeSet(ORDERS_KEY, JSON.stringify(slim));
+        } catch (e) { /* ignore */ }
+      }
 
       function normalizeCloudUrl(raw) {
         const u = (raw || '').trim().replace(/\/+$/, '');
@@ -728,10 +786,12 @@
       async function pushCloud() {
         if (!state.cloudUrl) return;
         try {
+          const bodyStr = JSON.stringify({ updatedAt: Date.now(), orders: state.orders });
+          if (bodyStr.length > 15000000) { showToast('Fayllar çox böyükdür — sinxronizasiya alınmadı', 'red'); return; }
           const res = await fetch(`${state.cloudUrl}/cleanmood_aurora.json`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ updatedAt: Date.now(), orders: state.orders })
+            body: bodyStr
           });
           if (!res.ok) throw new Error('HTTP');
           updateSyncUI(true);
@@ -754,6 +814,7 @@
             if (!document.getElementById('dayModal').classList.contains('hidden')) renderDayOrders();
             if (newUnseen.length > 0) notifyUser('Yeni sifariş', `${newUnseen[0].date} • ${newUnseen[0].time}`);
             else if (!silent) showToast('Təqvim yeniləndi', 'green');
+            if (state.mode === 'owner') hydrateInlineMedia().catch(() => {});
           }
           updateSyncUI(true);
         } catch (e) {
@@ -996,6 +1057,7 @@
 
         const container = document.getElementById('dayOrdersList');
         const isPartner = state.mode === 'partner';
+        state.mediaMap = new Map();
 
         if (list.length === 0) {
           container.innerHTML = isPartner
@@ -1017,11 +1079,36 @@
           let mediaItems = '';
           if (Array.isArray(o.media) && o.media.length > 0) {
             for (const m of o.media) {
-              const rec = m.inlineUrl ? { url: m.inlineUrl, name: m.name, type: m.type } : await loadMediaRecord(m.id);
-              if (!rec) mediaItems += `<div class="rounded-xl bg-white/5 border border-white/10 p-2 text-[11px] text-slate-400 truncate">${esc(m.name)}</div>`;
-              else if (m.type.startsWith('image/')) mediaItems += `<button type="button" data-zoom-img="${rec.url}" class="block rounded-xl overflow-hidden border border-white/15 bg-black/30 col-span-2 sm:col-span-1"><img src="${rec.url}" alt="${esc(m.name)}" class="w-full h-32 object-cover hover:opacity-90 transition" /></button>`;
-              else if (m.type.startsWith('video/')) mediaItems += `<video src="${rec.url}" controls class="w-full max-h-44 rounded-xl border border-white/15 bg-black col-span-2"></video>`;
-              else if (m.type.startsWith('audio/')) mediaItems += `<div class="col-span-2 rounded-xl border border-white/15 bg-black/30 p-2.5 space-y-1"><p class="text-[11px] font-semibold text-slate-200 truncate">${esc(m.name)}</p><audio src="${rec.url}" controls class="w-full h-8"></audio></div>`;
+              const rec = m.inlineUrl ? { url: m.inlineUrl } : await loadMediaRecord(m.id);
+              const url = rec ? rec.url : '';
+              const key = `${o.id}__${m.id}`;
+              if (url) state.mediaMap.set(key, { url, type: m.type || '', name: m.name || 'Fayl' });
+              else state.mediaMap.delete(key);
+              const mtype = String(m.type || '');
+              const isImg = mtype.startsWith('image/');
+              const isVid = mtype.startsWith('video/');
+              const isAud = mtype.startsWith('audio/');
+              if (isImg && url) {
+                mediaItems += `<button type="button" data-open-media="${esc(key)}" class="relative block rounded-xl overflow-hidden border border-white/15 bg-black/30 col-span-2 sm:col-span-1 group cursor-pointer" title="Şəkli aç">
+                  <img src="${url}" alt="${esc(m.name || '')}" class="w-full h-32 object-cover group-hover:opacity-90 transition" />
+                  <span class="absolute bottom-1 right-1 px-1.5 py-0.5 rounded-md bg-black/65 text-[9px] font-bold text-slate-100">Böyüt</span>
+                </button>`;
+              } else if (isVid && url) {
+                mediaItems += `<button type="button" data-open-media="${esc(key)}" class="col-span-2 w-full flex items-center gap-3 rounded-xl border border-white/15 bg-black/40 hover:bg-black/55 px-3 py-3 text-left transition cursor-pointer" title="Videonu aç">
+                  <span class="w-10 h-10 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 flex items-center justify-center shrink-0"><i data-lucide="play" class="w-4 h-4 ml-0.5"></i></span>
+                  <span class="min-w-0 flex-1"><span class="block text-[11px] font-bold text-slate-100 truncate">${esc(m.name || 'Video')}</span><span class="block text-[10px] text-slate-400">Video • açmaq üçün klikləyin</span></span>
+                </button>`;
+              } else if (isAud && url) {
+                mediaItems += `<button type="button" data-open-media="${esc(key)}" class="col-span-2 w-full flex items-center gap-3 rounded-xl border border-white/15 bg-black/40 hover:bg-black/55 px-3 py-3 text-left transition cursor-pointer" title="Audio faylı aç">
+                  <span class="w-10 h-10 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 flex items-center justify-center shrink-0"><i data-lucide="audio-lines" class="w-4 h-4"></i></span>
+                  <span class="min-w-0 flex-1"><span class="block text-[11px] font-bold text-slate-100 truncate">${esc(m.name || 'Audio')}</span><span class="block text-[10px] text-slate-400">Audio • dinləmək üçün klikləyin</span></span>
+                </button>`;
+              } else {
+                mediaItems += `<button type="button" data-open-media="${esc(key)}" class="col-span-2 w-full flex items-center gap-3 rounded-xl border border-white/15 bg-black/30 hover:bg-black/45 px-3 py-2.5 text-left transition cursor-pointer" title="${url ? 'Faylı aç' : 'Fayl hələ sinxronlaşmayıb'}">
+                  <span class="w-8 h-8 rounded-full bg-white/10 text-slate-300 flex items-center justify-center shrink-0"><i data-lucide="${url ? 'file' : 'cloud-off'}" class="w-4 h-4"></i></span>
+                  <span class="min-w-0 flex-1"><span class="block text-[11px] font-semibold text-slate-200 truncate">${esc(m.name || 'Fayl')}</span><span class="block text-[10px] text-slate-500">${url ? 'Açmaq üçün klikləyin' : 'Fayl sinxronlaşmayıb'}</span></span>
+                </button>`;
+              }
             }
           }
 
@@ -1179,14 +1266,46 @@
           });
         });
 
-        container.querySelectorAll('[data-zoom-img]').forEach(btn => {
+        container.querySelectorAll('[data-open-media]').forEach(btn => {
           btn.addEventListener('click', () => {
-            document.getElementById('lightboxImg').src = btn.getAttribute('data-zoom-img');
-            const lb = document.getElementById('lightboxModal');
-            lb.classList.remove('hidden'); lb.classList.add('flex');
+            const key = btn.getAttribute('data-open-media');
+            const info = state.mediaMap.get(key);
+            if (!info || !info.url) { showToast('Fayl hələ sinxronlaşmayıb — admin paneldən yenidən yükləyin', 'red'); return; }
+            openMediaViewer(info.url, info.type, info.name);
           });
         });
 
+        lucide.createIcons();
+      }
+
+      function closeMediaModal() {
+        const m = document.getElementById('mediaModal');
+        const body = document.getElementById('mediaModalBody');
+        if (body) {
+          body.querySelectorAll('video, audio').forEach(el => { try { el.pause(); el.removeAttribute('src'); el.load(); } catch (e) { /* ignore */ } });
+          body.innerHTML = '';
+        }
+        if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+      }
+
+      function openMediaViewer(url, type, name) {
+        if (!url) { showToast('Fayl əlçatmazdır', 'red'); return; }
+        const modal = document.getElementById('mediaModal');
+        const body = document.getElementById('mediaModalBody');
+        document.getElementById('mediaModalTitle').textContent = name || 'Fayl';
+        const t = String(type || '');
+        let inner = '';
+        if (t.startsWith('image/')) {
+          inner = `<img src="${url}" alt="${esc(name || '')}" class="max-w-full max-h-[78vh] rounded-2xl object-contain shadow-2xl" />`;
+        } else if (t.startsWith('video/')) {
+          inner = `<video src="${url}" controls autoplay playsinline class="w-full max-h-[78vh] rounded-2xl bg-black shadow-2xl"></video>`;
+        } else if (t.startsWith('audio/')) {
+          inner = `<div class="w-full max-w-md rounded-2xl border border-white/12 bg-white/[0.04] p-5 flex flex-col items-center gap-4"><div class="w-16 h-16 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 flex items-center justify-center"><i data-lucide="audio-lines" class="w-7 h-7"></i></div><p class="text-sm font-bold text-white text-center wrap-anywhere">${esc(name || 'Audio')}</p><audio src="${url}" controls autoplay class="w-full"></audio></div>`;
+        } else {
+          inner = `<a href="${url}" download="${esc(name || 'fayl')}" class="px-4 py-2.5 rounded-xl bg-emerald-500 text-slate-950 text-sm font-extrabold">Faylı endir</a>`;
+        }
+        body.innerHTML = inner;
+        modal.classList.remove('hidden'); modal.classList.add('flex');
         lucide.createIcons();
       }
 
@@ -1249,9 +1368,17 @@
         document.getElementById('fMediaInput').addEventListener('change', async (e) => {
           const files = Array.from(e.target.files || []);
           for (const f of files) {
+            if (f.size > 4 * 1024 * 1024) {
+              showToast(`${f.name} çox böyükdür (maks 4 MB)`, 'red');
+              continue;
+            }
             const id = uid();
             await saveMediaBlob(id, f);
-            state.draftMedia.push({ id, name: f.name, type: f.type });
+            let inlineUrl = '';
+            try { inlineUrl = await readFileAsDataUrl(f); } catch (err) { inlineUrl = ''; }
+            const entry = { id, name: f.name, type: f.type || 'application/octet-stream' };
+            if (inlineUrl) entry.inlineUrl = inlineUrl;
+            state.draftMedia.push(entry);
           }
           e.target.value = '';
           renderFormMediaPreview();
@@ -1415,6 +1542,17 @@
           }
         });
 
+        document.getElementById('closeMediaModalBtn').addEventListener('click', closeMediaModal);
+        document.getElementById('mediaModal').addEventListener('click', (e) => {
+          if (e.target.id === 'mediaModal') closeMediaModal();
+        });
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            const mm = document.getElementById('mediaModal');
+            if (mm && !mm.classList.contains('hidden')) closeMediaModal();
+          }
+        });
+
         ['dayModal', 'notifModal', 'syncModal', 'confirmModal'].forEach(id => {
           document.getElementById(id).addEventListener('click', (e) => {
             if (e.target.id === id) { e.target.classList.add('hidden'); e.target.classList.remove('flex'); }
@@ -1445,6 +1583,7 @@
         renderCalendar();
         renderNotifBadge();
         lucide.createIcons();
+        if (state.mode === 'owner') hydrateInlineMedia().catch(() => {});
       }
 
       init();
