@@ -1168,16 +1168,20 @@
                   ${isSeen ? 'Görülüb' : 'Yeni sifariş'}
                 </span>
 
-                ${!isPartner ? `
-                  <div class="flex items-center gap-1">
+                <div class="flex items-center gap-1">
+                  <button type="button" data-wa-order="${o.id}" class="h-8 px-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-300 text-[11px] font-bold flex items-center gap-1.5 transition shrink-0" title="Sifariş məlumatlarını WhatsApp ilə göndər">
+                    <i data-lucide="message-circle" class="w-4 h-4"></i>
+                    <span>WhatsApp</span>
+                  </button>
+                  ${!isPartner ? `
                     <button type="button" data-share-order="${o.id}" class="w-8 h-8 rounded-xl text-slate-300 hover:bg-white/10 hover:text-white flex items-center justify-center transition" title="Bildiriş mətnini kopyala">
                       <i data-lucide="send" class="w-4 h-4"></i>
                     </button>
                     <button type="button" data-edit-order="${o.id}" class="w-8 h-8 rounded-xl text-slate-300 hover:bg-white/10 hover:text-white flex items-center justify-center transition" title="Düzəlt">
                       <i data-lucide="pencil" class="w-4 h-4"></i>
                     </button>
-                  </div>
-                ` : ''}
+                  ` : ''}
+                </div>
               </div>
 
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-sm">
@@ -1259,6 +1263,13 @@
           });
         });
 
+        container.querySelectorAll('[data-wa-order]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const o = state.orders.find(x => x.id === btn.getAttribute('data-wa-order'));
+            if (o) sendOrderToWhatsApp(o);
+          });
+        });
+
         container.querySelectorAll('[data-play-sample-voice]').forEach(btn => {
           btn.addEventListener('click', () => {
             playChime();
@@ -1276,6 +1287,45 @@
         });
 
         lucide.createIcons();
+      }
+
+      function normalizeWaPhone(raw) {
+        let d = String(raw || '').replace(/\D+/g, '');
+        if (!d) return '';
+        if (d.length === 10 && d.startsWith('0')) d = '994' + d.slice(1);
+        else if (d.length === 9) d = '994' + d;
+        else if (d.length === 12 && d.startsWith('8994')) d = d.slice(1);
+        return d;
+      }
+
+      function buildOrderWhatsAppText(o) {
+        const lines = [
+          'Cleanmood — Sifariş məlumatları',
+          `Tarix: ${formatAzDate(o.date)}`,
+          `Saat: ${o.time || '—'}`,
+          `Müştəri nömrəsi: ${o.phone || '—'}`,
+          `Xidmət: ${o.service || '—'}`,
+          `Ödəniş: ${o.payment || '—'}`,
+          `Ünvan: ${o.addressText || '—'}`
+        ];
+        if (o.mapUrl) lines.push(`Konum: ${o.mapUrl}`);
+        if (o.note) lines.push(`Qeyd: ${o.note}`);
+        if (Array.isArray(o.media) && o.media.length > 0) {
+          lines.push(`Fayllar (${o.media.length}): ${o.media.map(m => m.name || 'fayl').join(', ')}`);
+        }
+        return lines.join('\n');
+      }
+
+      function sendOrderToWhatsApp(o) {
+        if (!o) return;
+        const text = buildOrderWhatsAppText(o);
+        const digits = normalizeWaPhone(o.phone);
+        const url = digits
+          ? `https://wa.me/${digits}?text=${encodeURIComponent(text)}`
+          : `https://wa.me/?text=${encodeURIComponent(text)}`;
+        const w = window.open(url, '_blank', 'noopener');
+        if (!w) window.location.href = url;
+        showToast('WhatsApp açılır — göndər düyməsini basın', 'green');
       }
 
       function closeMediaModal() {
