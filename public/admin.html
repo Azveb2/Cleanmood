@@ -1248,6 +1248,7 @@
             const pm = parseMapInput(o.mapUrl);
             setMapStatus(pm ? '✓ Xəritə linki əlavə edilmişdir' : 'WhatsApp-da konumu açıb “Paylaş → Linki kopyala” edin, sonra bu düyməni basın və ya sahəyə yapışdırın', pm ? 'ok' : 'muted');
           }
+          if (o.mapUrl && !extractMapCoords(o.mapUrl)) resolveMapInputToCoords(o.mapUrl);
           document.getElementById('fNote').value = o.note || '';
           state.draftMedia = Array.isArray(o.media) ? [...o.media] : [];
           delBtn.classList.remove('hidden');
@@ -1843,6 +1844,28 @@
       }
 
 
+
+      async function resolveMapInputToCoords(raw) {
+        const input = document.getElementById('fMapUrl');
+        if (!input) return;
+        const val = String(raw != null ? raw : input.value || '').trim();
+        if (!/^https?:\/\//i.test(val) || extractMapCoords(val)) return;
+        setMapStatus('Konum koordinatı axtarılır...', 'muted');
+        try {
+          const res = await fetch('/api/resolve-map?url=' + encodeURIComponent(val), { headers: { Accept: 'application/json' } });
+          const data = res.ok ? await res.json() : null;
+          const c = data && data.ok && data.coords ? extractMapCoords(`${data.coords.lat},${data.coords.lng}`) : null;
+          if (input.value.trim() !== val) return;
+          if (!c) {
+            setMapStatus('⚠ Bu linkdə koordinat tapılmadı — Bolt və Yango üçün ayrıca link yazın və ya koordinatlı xəritə linki əlavə edin', 'err');
+            return;
+          }
+          input.value = `https://maps.google.com/?q=${c.lat},${c.lng}`;
+          syncAutoMapLinks();
+          setMapStatus(`✓ Konum hazırdır: ${c.lat}, ${c.lng} — Google Maps, Bolt və Yango işləyir`, 'ok');
+        } catch (e) { /* ignore */ }
+      }
+
       async function pasteMapFromClipboard() {
         const input = document.getElementById('fMapUrl');
         try {
@@ -2041,8 +2064,8 @@
 
         const fMapUrlEl = document.getElementById('fMapUrl');
         if (fMapUrlEl) {
-          fMapUrlEl.addEventListener('paste', () => { setTimeout(() => { applyMapInput(fMapUrlEl.value, true); syncAutoMapLinks(); }, 0); });
-          fMapUrlEl.addEventListener('change', () => { if (fMapUrlEl.value.trim()) applyMapInput(fMapUrlEl.value, true); syncAutoMapLinks(); });
+          fMapUrlEl.addEventListener('paste', () => { setTimeout(() => { applyMapInput(fMapUrlEl.value, true); syncAutoMapLinks(); resolveMapInputToCoords(); }, 0); });
+          fMapUrlEl.addEventListener('change', () => { if (fMapUrlEl.value.trim()) applyMapInput(fMapUrlEl.value, true); syncAutoMapLinks(); resolveMapInputToCoords(); });
           fMapUrlEl.addEventListener('input', syncAutoMapLinks);
         }
         ['fBoltUrl', 'fYangoUrl'].forEach((id) => {
