@@ -440,7 +440,7 @@
             <input id="fAddressText" type="text" required placeholder="Məs: Gənclik, bina 12, mənzil 45" class="w-full px-3.5 py-2.5 text-sm rounded-xl cyber-input" />
             <div class="relative">
               <i data-lucide="map-pin" class="w-4 h-4 text-emerald-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-              <input id="fMapUrl" type="url" placeholder="Xəritədən tam konum linki (WhatsApp konumunu da yapışdırın)" class="w-full pl-9 pr-3.5 py-2.5 text-sm rounded-xl cyber-input" />
+              <input id="fMapUrl" type="text" inputmode="url" autocomplete="off" placeholder="Xəritə linki, koordinat və ya ünvan (WhatsApp konumunu yapışdırın)" class="w-full pl-9 pr-3.5 py-2.5 text-sm rounded-xl cyber-input" />
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <button id="whatsappMapBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-300 text-[11px] font-bold transition shrink-0">
@@ -588,6 +588,10 @@
         <div class="rounded-xl bg-white/[0.04] border border-white/10 px-3 py-2">
           <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Ünvan</p>
           <p id="mapModalAddress" class="text-sm font-semibold text-white wrap-anywhere"></p>
+          <div id="mapModalCoordsRow" class="mt-2 hidden items-center justify-between gap-2 rounded-lg bg-emerald-500/10 border border-emerald-400/25 px-2.5 py-1.5">
+            <span class="text-[11px] font-bold text-emerald-200 font-mono wrap-anywhere">📍 <span id="mapModalCoords"></span></span>
+            <button id="copyMapCoordsBtn" type="button" class="px-2 py-1 rounded-md bg-emerald-500/20 border border-emerald-400/35 text-emerald-200 text-[10px] font-bold shrink-0">Kopyala</button>
+          </div>
         </div>
         <div class="grid gap-2">
           <button type="button" data-map-provider="google" class="w-full flex items-center gap-3 rounded-xl border border-sky-400/35 bg-sky-500/10 hover:bg-sky-500/20 px-3 py-3 text-left transition">
@@ -615,7 +619,7 @@
             <i data-lucide="external-link" class="w-4 h-4 text-slate-400 shrink-0"></i>
           </button>
         </div>
-        <p class="text-[11px] text-slate-400 leading-relaxed">Bolt və Yango seçiləndə ünvan avtomatik kopyalanır — tətbiqdə təyinat yerinə yapışdırın.</p>
+        <p class="text-[11px] text-slate-400 leading-relaxed">Bolt və Yango seçiləndə koordinat avtomatik kopyalanır və tətbiq açılır — təyinat yerinə yapışdırın. Koordinatlar hər iki paneldə eyni göstərilir.</p>
       </div>
     </div>
   </div>
@@ -1342,6 +1346,7 @@
               <div class="bg-black/30 rounded-xl border border-white/10 px-3.5 py-2.5 space-y-1.5">
                 <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Ünvan</p>
                 <p class="text-sm font-semibold text-white wrap-anywhere">${esc(o.addressText)}</p>
+                ${(() => { const _mc = extractMapCoords(o.mapUrl); return _mc ? `<p class="text-[11px] font-bold text-emerald-300/95 wrap-anywhere">📍 ${esc(_mc.lat)}, ${esc(_mc.lng)}</p>` : ''; })()}
                 ${(o.mapUrl || o.addressText) ? `
                   <button type="button" data-open-map="${o.id}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-300 text-xs font-bold transition">
                     <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>
@@ -1469,9 +1474,11 @@
         };
         let m = s.match(new RegExp('!3d' + num + '!4d' + num));
         if (m) { const c = toCoords(m[1], m[2]); if (c) return c; }
+        m = s.match(new RegExp('[?&#@](?:q|query|destination|daddr|to|saddr)=(?:loc:)?' + num + '\\s*,\\s*' + num, 'i'));
+        if (m) { const c = toCoords(m[1], m[2]); if (c) return c; }
         m = s.match(new RegExp('@' + num + ',' + num));
         if (m) { const c = toCoords(m[1], m[2]); if (c) return c; }
-        m = s.match(new RegExp('[?&#](?:q|query|destination|daddr|to)=' + num + '\\s*,\\s*' + num, 'i'));
+        m = s.match(new RegExp('(?:geo:|loc:)\\s*' + num + '\\s*,\\s*' + num, 'i'));
         if (m) { const c = toCoords(m[1], m[2]); if (c) return c; }
         m = s.match(new RegExp('[?&#](?:ll|sll|center)=' + num + '\\s*,\\s*' + num, 'i'));
         if (m) {
@@ -1479,20 +1486,52 @@
           const c = isYandex ? toCoords(m[2], m[1]) : toCoords(m[1], m[2]);
           if (c) return c;
         }
+        m = s.match(new RegExp('[?&#](?:lat|latitude)=' + num + '[^\\d-]+(?:lng|lon|long|longitude)=' + num, 'i'));
+        if (m) { const c = toCoords(m[1], m[2]); if (c) return c; }
+        m = s.match(new RegExp('[?&#](?:lng|lon|long|longitude)=' + num + '[^\\d-]+(?:lat|latitude)=' + num, 'i'));
+        if (m) { const c = toCoords(m[2], m[1]); if (c) return c; }
         m = s.match(/(-?\d{1,2}\.\d{3,})\s*[\s,;]\s*(-?\d{1,3}\.\d{3,})/);
         if (m) { const c = toCoords(m[1], m[2]); if (c) return c; }
         return null;
       }
 
-      function buildGoogleMapsUrl(o) {
-        const raw = String(o.mapUrl || '').trim();
+      function buildMapPoint(o) {
+        const raw = String((o && o.mapUrl) || '').trim();
+        const address = String((o && o.addressText) || '').trim();
         const coords = extractMapCoords(raw);
+        let text = '';
+        if (coords) text = `${coords.lat}, ${coords.lng}`;
+        else if (address) text = address;
+        else if (raw && /^https?:\/\//i.test(raw)) text = raw;
+        return { coords, address, raw, text };
+      }
+
+      function buildGoogleMapsUrl(o) {
+        const pt = buildMapPoint(o);
+        if (pt.coords) return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${pt.coords.lat},${pt.coords.lng}`)}`;
+        const raw = pt.raw;
         const isGoogle = /(?:google\.[a-z.]+\/maps|maps\.google\.|goo\.gl\/maps|maps\.app\.goo\.gl)/i.test(raw);
         if (raw && isGoogle) return raw;
-        if (coords) return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${coords.lat},${coords.lng}`)}`;
         if (raw && /^https?:\/\//i.test(raw)) return raw;
-        const addr = String(o.addressText || '').trim();
-        return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr || 'Baku')}`;
+        return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(pt.address || 'Baku')}`;
+      }
+
+      function buildTaxiDeepLink(provider, point) {
+        const isBolt = provider === 'bolt';
+        const lat = point.coords ? point.coords.lat : '';
+        const lng = point.coords ? point.coords.lng : '';
+        const dest = point.coords ? `${lat},${lng}` : point.address;
+        if (!dest) return '';
+        const enc = encodeURIComponent;
+        const parts = [`destination=${enc(dest)}`];
+        if (lat && lng) {
+          if (isBolt) {
+            parts.push(`destination_lat=${enc(lat)}`, `destination_lng=${enc(lng)}`, `dropoff_lat=${enc(lat)}`, `dropoff_lng=${enc(lng)}`, `dropoff=${enc(dest)}`);
+          } else {
+            parts.push(`end-lat=${enc(lat)}`, `end-lon=${enc(lng)}`, `end_lat=${enc(lat)}`, `end_lon=${enc(lng)}`, `destination_lat=${enc(lat)}`, `destination_lng=${enc(lng)}`, `to=${enc(dest)}`);
+          }
+        }
+        return (isBolt ? 'bolt://ride?' : 'yango://route?') + parts.join('&');
       }
 
       function setMapStatus(text, tone) {
@@ -1566,7 +1605,19 @@
         const o = state.orders.find(x => x.id === orderId);
         if (!o) return;
         state.mapOrderId = orderId;
-        document.getElementById('mapModalAddress').textContent = o.addressText || o.mapUrl || '—';
+        const pt = buildMapPoint(o);
+        document.getElementById('mapModalAddress').textContent = pt.address || (pt.coords ? 'Xəritə koordinatı' : pt.raw || '—');
+        const cRow = document.getElementById('mapModalCoordsRow');
+        const cTxt = document.getElementById('mapModalCoords');
+        if (cRow && cTxt) {
+          if (pt.coords) {
+            cTxt.textContent = `${pt.coords.lat}, ${pt.coords.lng}`;
+            cRow.classList.remove('hidden'); cRow.classList.add('flex');
+          } else {
+            cTxt.textContent = '';
+            cRow.classList.add('hidden'); cRow.classList.remove('flex');
+          }
+        }
         const m = document.getElementById('mapModal');
         m.classList.remove('hidden');
         m.classList.add('flex');
@@ -1581,6 +1632,7 @@
       function openMapOption(provider) {
         const o = state.orders.find(x => x.id === state.mapOrderId);
         if (!o) { closeMapModal(); return; }
+        const point = buildMapPoint(o);
         if (provider === 'google') {
           const url = buildGoogleMapsUrl(o);
           closeMapModal();
@@ -1590,33 +1642,31 @@
         }
         const isBolt = provider === 'bolt';
         const name = isBolt ? 'Bolt' : 'Yango';
-        const webUrl = isBolt ? 'https://bolt.eu/en/' : 'https://yango.com/';
-        const address = String(o.addressText || '').trim();
-        const coords = extractMapCoords(o.mapUrl);
-        const destText = address || (coords ? `${coords.lat},${coords.lng}` : '');
-        if (destText) copyText(destText, `${name} — ünvan kopyalandı`);
+        const webUrl = isBolt ? 'https://bolt.eu/az-az/' : 'https://yango.com/az_az/';
+        const copyLabel = point.coords ? `koordinat kopyalandı: ${point.text}` : (point.text ? 'ünvan kopyalandı' : '');
+        if (point.text) copyText(point.text, copyLabel ? `${name} — ${copyLabel}` : name);
         const ua = navigator.userAgent || '';
         const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
         closeMapModal();
         if (!isMobile) {
           const w = window.open(webUrl, '_blank', 'noopener');
           if (!w) window.location.href = webUrl;
-          showToast(`${name} saytı açıldı — ünvan kopyalandı`, 'green');
+          showToast(`${name} saytı açıldı${copyLabel ? ' — ' + copyLabel : ''}`, 'green');
           return;
         }
-        const destParam = coords
-          ? `destination=${encodeURIComponent(`${coords.lat},${coords.lng}`)}`
-          : (address ? `destination=${encodeURIComponent(address)}` : '');
-        const deep = isBolt
-          ? `bolt://ride${destParam ? '?' + destParam : ''}`
-          : `yango://route${destParam ? '?' + destParam : ''}`;
+        const deep = buildTaxiDeepLink(provider, point);
+        if (!deep) {
+          window.location.href = webUrl;
+          showToast(`${name} açılır — ünvanı tətbiqdə daxil edin`, 'green');
+          return;
+        }
         let done = false;
         const onVis = () => {
           if (document.hidden) {
             done = true;
             clearTimeout(timer);
             document.removeEventListener('visibilitychange', onVis);
-            showToast(`${name} açıldı — ünvan hazırdır`, 'green');
+            showToast(`${name} açıldı${copyLabel ? ' — ' + copyLabel : ''}`, 'green');
           }
         };
         const timer = setTimeout(() => {
@@ -1909,6 +1959,14 @@
           if (e.target.id === 'mediaModal') closeMediaModal();
         });
         document.getElementById('closeMapModalBtn').addEventListener('click', closeMapModal);
+        const copyCoordsBtn = document.getElementById('copyMapCoordsBtn');
+        if (copyCoordsBtn) copyCoordsBtn.addEventListener('click', () => {
+          const o = state.orders.find(x => x.id === state.mapOrderId);
+          if (!o) return;
+          const pt = buildMapPoint(o);
+          if (pt.text) copyText(pt.text, pt.coords ? `Koordinat kopyalandı: ${pt.text}` : 'Ünvan kopyalandı');
+          else showToast('Kopyalanacaq koordinat yoxdur', 'red');
+        });
         document.getElementById('mapModal').addEventListener('click', (e) => {
           if (e.target.id === 'mapModal') closeMapModal();
         });
