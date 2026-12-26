@@ -1353,21 +1353,7 @@
       }
 
       function buildOrderWhatsAppText(o) {
-        const lines = [
-          'Cleanmood — Sifariş məlumatları',
-          `Tarix: ${formatAzDate(o.date)}`,
-          `Saat: ${o.time || '—'}`,
-          `Müştəri nömrəsi: ${o.phone || '—'}`,
-          `Xidmət: ${o.service || '—'}`,
-          `Ödəniş: ${o.payment || '—'}`,
-          `Ünvan: ${o.addressText || '—'}`
-        ];
-        if (o.mapUrl) lines.push(`Konum: ${o.mapUrl}`);
-        if (o.note) lines.push(`Qeyd: ${o.note}`);
-        if (Array.isArray(o.media) && o.media.length > 0) {
-          lines.push(`Fayllar (${o.media.length}): ${o.media.map(m => m.name || 'fayl').join(', ')}`);
-        }
-        return lines.join('\n');
+        return 'Salam';
       }
 
       function sendOrderToWhatsApp(o) {
